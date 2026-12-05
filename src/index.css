@@ -95,7 +95,7 @@ select:focus {
 /* Main App Shell */
 .app-shell {
   width: 100%;
-  max-width: 1360px;
+  max-width: 1280px;
   margin: 0 auto;
   min-height: 100vh;
   padding: 2rem;
@@ -160,6 +160,10 @@ select:focus {
 .mt-header.focus-mode .mt-logo-icon,
 .mt-header.focus-mode .mt-logo-main {
   color: var(--sub-color);
+}
+
+.mt-header.focus-mode .mt-logo-sub {
+  opacity: 0;
 }
 
 .mt-nav {
@@ -360,6 +364,7 @@ select:focus {
   width: 100%;
   max-width: 100%;
   position: relative;
+  padding-bottom: 2.5rem;
 }
 
 .typing-meta-row {
@@ -396,7 +401,7 @@ select:focus {
   gap: 1.25rem;
   font-size: 2rem;
   line-height: 1;
-  margin-left: 0.25em;
+  margin-left: 0.3em;
   color: var(--main-color);
   font-weight: 400;
 }
