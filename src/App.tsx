@@ -45,7 +45,6 @@ export function App() {
   const [config, setConfig] = useState<TestConfig>(loadTestConfig);
   const [user, setUser] = useState<UserAccount | null>(loadUserAccount);
 
-  const [showBanner, setShowBanner] = useState(true);
   const [focusMode, setFocusMode] = useState(false);
   const [lastResult, setLastResult] = useState<TestResult | null>(null);
   const [repeatWords, setRepeatWords] = useState<string[] | null>(null);
@@ -57,7 +56,6 @@ export function App() {
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [themeSearch, setThemeSearch] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
-  const [showCloneModal, setShowCloneModal] = useState(false);
   const [footerModal, setFooterModal] = useState<
     'contact' | 'support' | 'version' | null
   >(null);
@@ -87,6 +85,16 @@ export function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
+  // Exit focus mode on mouse movement (matches monkeytype.com)
+  useEffect(() => {
+    if (!focusMode) return;
+    const onMouseMove = () => {
+      setFocusMode(false);
+    };
+    window.addEventListener('mousemove', onMouseMove, { passive: true });
+    return () => window.removeEventListener('mousemove', onMouseMove);
+  }, [focusMode]);
+
   // Global Command Line shortcut: Escape or Ctrl+Shift+P
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -99,12 +107,12 @@ export function App() {
           setShowNotifications(false);
           return;
         }
-        if (showCloneModal) {
-          setShowCloneModal(false);
-          return;
-        }
         if (footerModal) {
           setFooterModal(null);
+          return;
+        }
+        if (settings.quickRestart === 'esc' && route === '/' && !lastResult && !showCommandLine) {
+          setRestartSignal((s) => s + 1);
           return;
         }
         setShowCommandLine((s) => !s);
@@ -117,7 +125,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showThemePicker, showNotifications, showCloneModal, footerModal]);
+  }, [showThemePicker, showNotifications, footerModal, settings.quickRestart, route, lastResult, showCommandLine]);
 
   const navigate = (nextRoute: PageRoute) => {
     if (window.location.pathname !== nextRoute) {
@@ -201,7 +209,6 @@ export function App() {
     { label: 'Go to Leaderboards', action: () => navigate('/leaderboards') },
     { label: 'Go to About', action: () => navigate('/about') },
     { label: 'Go to Settings', action: () => navigate('/settings') },
-    { label: 'Open Clone WPM Rules', action: () => setShowCloneModal(true) },
     { label: 'Switch Mode: Time 15s', action: () => { navigate('/'); updateConfig({ mode: 'time', time: 15 }); } },
     { label: 'Switch Mode: Time 30s', action: () => { navigate('/'); updateConfig({ mode: 'time', time: 30 }); } },
     { label: 'Switch Mode: Words 10', action: () => { navigate('/'); updateConfig({ mode: 'words', words: 10 }); } },
@@ -216,21 +223,6 @@ export function App() {
 
   return (
     <>
-      {showBanner && !focusMode && (
-        <div className="announcement-bar">
-          <span>
-            Monkeytype Clone — Aturan khusus aktif: salah huruf kurangi WPM, Backspace huruf salah pulihkan WPM!
-          </span>
-          <button
-            className="close-banner"
-            onClick={() => setShowBanner(false)}
-            aria-label="Close banner"
-          >
-            <X size={15} />
-          </button>
-        </div>
-      )}
-
       <div className="app-shell">
         <Header
           route={route}
@@ -273,11 +265,11 @@ export function App() {
             <TypingTest
               config={config}
               settings={settings}
+              focusMode={focusMode}
               onUpdateConfig={updateConfig}
               onUpdateSettings={updateSettings}
               onFocusModeChange={setFocusMode}
               onComplete={handleTestComplete}
-              onOpenCloneRulesModal={() => setShowCloneModal(true)}
               repeatWordsOverride={repeatWords}
               clearRepeatOverride={() => setRepeatWords(null)}
               restartSignal={restartSignal}
@@ -393,122 +385,6 @@ export function App() {
         </div>
       )}
 
-      {/* Clone Rules Modal */}
-      {showCloneModal && (
-        <div className="modal-backdrop" onClick={() => setShowCloneModal(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <strong style={{ color: 'var(--main-color)' }}>
-                Aturan WPM Clone (Per Huruf & Backspace)
-              </strong>
-              <button onClick={() => setShowCloneModal(false)}>
-                <X size={18} />
-              </button>
-            </div>
-            <div className="modal-body" style={{ gap: '0.9rem', fontSize: '0.85rem' }}>
-              <div>
-                <div style={{ marginBottom: '0.35rem', color: 'var(--sub-color)' }}>
-                  Mode Perhitungan WPM & Kenaikan per 1 Huruf Benar:
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                  <button
-                    className={`secondary-btn ${settings.cloneRules.wpmFormulaMode === 'hybrid' ? 'active' : ''}`}
-                    onClick={() =>
-                      updateSettings({
-                        cloneRules: { ...settings.cloneRules, wpmFormulaMode: 'hybrid' },
-                      })
-                    }
-                  >
-                    Hybrid (Dinamis)
-                  </button>
-                  {[1.0, 1.5, 2.0].map((v) => (
-                    <button
-                      key={v}
-                      className={`secondary-btn ${
-                        settings.cloneRules.wpmFormulaMode === 'fixed' &&
-                        settings.cloneRules.fixedWpmPerCorrectLetter === v
-                          ? 'active'
-                          : ''
-                      }`}
-                      onClick={() =>
-                        updateSettings({
-                          cloneRules: {
-                            ...settings.cloneRules,
-                            wpmFormulaMode: 'fixed',
-                            fixedWpmPerCorrectLetter: v,
-                          },
-                        })
-                      }
-                    >
-                      Fixed +{v} WPM / huruf benar
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <div style={{ marginBottom: '0.35rem', color: 'var(--sub-color)' }}>
-                  Penalti Kesalahan per 1 Huruf Salah:
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                  {[0, 1, 2, 3, 5].map((p) => (
-                    <button
-                      key={p}
-                      className={`secondary-btn ${
-                        (p === 0 && !settings.cloneRules.enableErrorPenalty) ||
-                        (settings.cloneRules.enableErrorPenalty &&
-                          settings.cloneRules.errorPenaltyWpm === p)
-                          ? 'active'
-                          : ''
-                      }`}
-                      onClick={() =>
-                        updateSettings({
-                          cloneRules: {
-                            ...settings.cloneRules,
-                            enableErrorPenalty: p > 0,
-                            errorPenaltyWpm: p > 0 ? p : settings.cloneRules.errorPenaltyWpm,
-                          },
-                        })
-                      }
-                    >
-                      {p === 0 ? 'Off' : `-${p} WPM`}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <div style={{ marginBottom: '0.35rem', color: 'var(--sub-color)' }}>
-                  Backspace Huruf yang Salah:
-                </div>
-                <div style={{ display: 'flex', gap: '0.4rem' }}>
-                  <button
-                    className={`secondary-btn ${settings.cloneRules.backspaceRecovery ? 'active' : ''}`}
-                    onClick={() =>
-                      updateSettings({
-                        cloneRules: { ...settings.cloneRules, backspaceRecovery: true },
-                      })
-                    }
-                  >
-                    Pulihkan WPM saat di-backspace
-                  </button>
-                  <button
-                    className={`secondary-btn ${!settings.cloneRules.backspaceRecovery ? 'active' : ''}`}
-                    onClick={() =>
-                      updateSettings({
-                        cloneRules: { ...settings.cloneRules, backspaceRecovery: false },
-                      })
-                    }
-                  >
-                    Tetap kurangi WPM
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Notifications Drawer */}
       {showNotifications && (
         <div className="drawer-backdrop" onClick={() => setShowNotifications(false)}>
@@ -525,7 +401,7 @@ export function App() {
               <strong style={{ color: 'var(--text-color)', display: 'block', marginBottom: '0.25rem' }}>
                 Announcements
               </strong>
-              Monkeytype Clone v26.43.0 siap digunakan dan siap di-deploy ke GitHub & Vercel.
+              Nothing to show.
             </div>
             <div style={{ fontSize: '0.82rem', color: 'var(--sub-color)' }}>
               Nothing else to show.
@@ -547,20 +423,17 @@ export function App() {
             <div className="modal-body" style={{ fontSize: '0.85rem', color: 'var(--sub-color)', lineHeight: 1.6 }}>
               {footerModal === 'contact' && (
                 <p>
-                  Ini adalah versi clone lokal/personal dari Monkeytype. Kamu bisa
-                  menyesuaikan seluruh kode dan men-deploy ke domainmu sendiri via Vercel.
+                  Feel free to send an email to contact@monkeytype.com or join our Discord server.
                 </p>
               )}
               {footerModal === 'support' && (
                 <p>
-                  Dukung proyek asli Monkeytype di monkeytype.com atau bagikan hasil
-                  mengetikmu!
+                  Thank you so much for thinking about supporting this project.
                 </p>
               )}
               {footerModal === 'version' && (
                 <p>
-                  <strong>v26.43.0-clone</strong> — Termasuk sistem penalti salah huruf,
-                  pemulihan backspace, dan indikator +WPM per huruf benar.
+                  <strong>v26.43.0</strong>
                 </p>
               )}
             </div>

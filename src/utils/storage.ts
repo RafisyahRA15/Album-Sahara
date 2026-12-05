@@ -22,13 +22,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   smoothCaret: 'medium',
   caretStyle: 'default',
 
-  liveWpm: true,
-  liveAcc: true,
+  liveWpm: false,
+  liveAcc: false,
   liveProgress: true,
   smoothLineScroll: true,
   alwaysShowDecimal: false,
   typingSpeedUnit: 'wpm',
-  fontSize: 1.5,
+  fontSize: 2,
   fontFamily: 'Roboto Mono',
 
   theme: 'serika dark',
@@ -38,17 +38,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showKeyTips: true,
   showOutOfFocusWarning: true,
   capsLockWarning: true,
-
-  cloneRules: {
-    enableErrorPenalty: true,
-    errorPenaltyWpm: 2.0,
-    backspaceRecovery: true,
-    backspaceRecoveryRatio: 1.0,
-    allowBackspacePreviousWord: true,
-    wpmFormulaMode: 'hybrid',
-    fixedWpmPerCorrectLetter: 1.5,
-    showKeystrokeWpmDelta: true,
-  },
 };
 
 export const DEFAULT_TEST_CONFIG: TestConfig = {
@@ -73,10 +62,6 @@ export function loadSettings(): AppSettings {
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
-      cloneRules: {
-        ...DEFAULT_SETTINGS.cloneRules,
-        ...(parsed.cloneRules ?? {}),
-      },
     };
   } catch {
     return DEFAULT_SETTINGS;

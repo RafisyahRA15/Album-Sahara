@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { RotateCcw, Search, Settings as SettingsIcon } from 'lucide-react';
-import { AppSettings, CaretStyle, SoundPack } from '../types';
+import { AppSettings, CaretStyle, Difficulty, SoundPack } from '../types';
 import { THEMES } from '../data/themes';
 import { DEFAULT_SETTINGS } from '../utils/storage';
 
@@ -32,15 +32,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const matches = (title: string, desc = '') =>
     !q || title.toLowerCase().includes(q) || desc.toLowerCase().includes(q);
 
-  const updateCloneRules = (patch: Partial<AppSettings['cloneRules']>) => {
-    onUpdateSettings({
-      cloneRules: {
-        ...settings.cloneRules,
-        ...patch,
-      },
-    });
-  };
-
   return (
     <div className="page-container">
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
@@ -65,136 +56,36 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
       {/* Quick Category Jump */}
       <div className="settings-nav">
-        {['clone rules', 'behavior', 'input', 'sound', 'caret', 'appearance', 'theme', 'danger zone'].map((cat) => (
+        {['behavior', 'input', 'sound', 'caret', 'appearance', 'theme', 'danger zone'].map((cat) => (
           <a key={cat} href={`#cat-${cat.replace(' ', '-')}`} className="secondary-btn" style={{ fontSize: '0.78rem' }}>
             {cat}
           </a>
         ))}
       </div>
 
-      {/* 1. Clone Custom Rules */}
-      <section id="cat-clone-rules" className="settings-group">
-        <h2 className="settings-group-title" style={{ color: 'var(--main-color)' }}>
-          clone rules (wpm & backspace)
-        </h2>
-
-        {matches('error penalty per letter', 'kesalahan per huruf mengurangi wpm') && (
-          <div className="setting-row">
-            <div className="setting-info">
-              <h4>error penalty per wrong letter</h4>
-              <p>Setiap 1 huruf yang salah akan mengurangi WPM sebesar nilai yang dipilih.</p>
-            </div>
-            <div className="setting-controls">
-              <button
-                className={`secondary-btn ${!settings.cloneRules.enableErrorPenalty ? 'active' : ''}`}
-                onClick={() => updateCloneRules({ enableErrorPenalty: false })}
-              >
-                off
-              </button>
-              {[1, 2, 3, 5].map((val) => (
-                <button
-                  key={val}
-                  className={`secondary-btn ${
-                    settings.cloneRules.enableErrorPenalty &&
-                    settings.cloneRules.errorPenaltyWpm === val
-                      ? 'active'
-                      : ''
-                  }`}
-                  onClick={() => updateCloneRules({ enableErrorPenalty: true, errorPenaltyWpm: val })}
-                >
-                  -{val} wpm
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {matches('backspace error recovery', 'backspace huruf yang salah memulihkan wpm') && (
-          <div className="setting-row">
-            <div className="setting-info">
-              <h4>backspace wrong letter recovery</h4>
-              <p>Jika huruf yang salah dihapus dengan Backspace, penalti WPM dipulihkan.</p>
-            </div>
-            <div className="setting-controls">
-              <button
-                className={`secondary-btn ${settings.cloneRules.backspaceRecovery ? 'active' : ''}`}
-                onClick={() => updateCloneRules({ backspaceRecovery: true })}
-              >
-                on (100% recover)
-              </button>
-              <button
-                className={`secondary-btn ${!settings.cloneRules.backspaceRecovery ? 'active' : ''}`}
-                onClick={() => updateCloneRules({ backspaceRecovery: false })}
-              >
-                off
-              </button>
-            </div>
-          </div>
-        )}
-
-        {matches('wpm gain per correct letter', 'naik berapa wpm ketika 1 huruf benar') && (
-          <div className="setting-row">
-            <div className="setting-info">
-              <h4>wpm calculation & gain per 1 correct letter</h4>
-              <p>
-                Hybrid: rumus standar WPM (naik dinamis sesuai waktu) dikurangi penalti salah.
-                Fixed: setiap 1 huruf benar menambah WPM tetap.
-              </p>
-            </div>
-            <div className="setting-controls">
-              <button
-                className={`secondary-btn ${settings.cloneRules.wpmFormulaMode === 'hybrid' ? 'active' : ''}`}
-                onClick={() => updateCloneRules({ wpmFormulaMode: 'hybrid' })}
-              >
-                hybrid (dinamis)
-              </button>
-              {[1.0, 1.5, 2.0].map((gain) => (
-                <button
-                  key={gain}
-                  className={`secondary-btn ${
-                    settings.cloneRules.wpmFormulaMode === 'fixed' &&
-                    settings.cloneRules.fixedWpmPerCorrectLetter === gain
-                      ? 'active'
-                      : ''
-                  }`}
-                  onClick={() =>
-                    updateCloneRules({ wpmFormulaMode: 'fixed', fixedWpmPerCorrectLetter: gain })
-                  }
-                >
-                  +{gain} wpm/huruf
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {matches('show keystroke wpm delta', 'tampilkan indikator +wpm -wpm saat mengetik') && (
-          <div className="setting-row">
-            <div className="setting-info">
-              <h4>show keystroke +wpm / -wpm indicator</h4>
-              <p>Tampilkan badge perubahan WPM secara langsung saat mengetik atau backspace.</p>
-            </div>
-            <div className="setting-controls">
-              <button
-                className={`secondary-btn ${settings.cloneRules.showKeystrokeWpmDelta ? 'active' : ''}`}
-                onClick={() => updateCloneRules({ showKeystrokeWpmDelta: true })}
-              >
-                on
-              </button>
-              <button
-                className={`secondary-btn ${!settings.cloneRules.showKeystrokeWpmDelta ? 'active' : ''}`}
-                onClick={() => updateCloneRules({ showKeystrokeWpmDelta: false })}
-              >
-                off
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* 2. Behavior */}
+      {/* 1. Behavior */}
       <section id="cat-behavior" className="settings-group">
         <h2 className="settings-group-title">behavior</h2>
+        {matches('test difficulty', 'normal expert master') && (
+          <div className="setting-row">
+            <div className="setting-info">
+              <h4>test difficulty</h4>
+              <p>Normal, Expert (gagal jika spasi pada kata salah), atau Master (gagal pada 1 huruf salah).</p>
+            </div>
+            <div className="setting-controls">
+              {(['normal', 'expert', 'master'] as Difficulty[]).map((v) => (
+                <button
+                  key={v}
+                  className={`secondary-btn ${settings.difficulty === v ? 'active' : ''}`}
+                  onClick={() => onUpdateSettings({ difficulty: v })}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {matches('quick restart') && (
           <div className="setting-row">
             <div className="setting-info">
@@ -202,13 +93,33 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <p>Tekan Tab saja untuk langsung mengulang tes, atau Tab + Enter jika off.</p>
             </div>
             <div className="setting-controls">
-              {(['off', 'tab'] as const).map((v) => (
+              {(['off', 'tab', 'esc'] as const).map((v) => (
                 <button
                   key={v}
                   className={`secondary-btn ${settings.quickRestart === v ? 'active' : ''}`}
                   onClick={() => onUpdateSettings({ quickRestart: v })}
                 >
                   {v}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {matches('blind mode') && (
+          <div className="setting-row">
+            <div className="setting-info">
+              <h4>blind mode</h4>
+              <p>Sembunyikan warna salah/garis bawah error saat mengetik.</p>
+            </div>
+            <div className="setting-controls">
+              {[false, true].map((v) => (
+                <button
+                  key={String(v)}
+                  className={`secondary-btn ${settings.blindMode === v ? 'active' : ''}`}
+                  onClick={() => onUpdateSettings({ blindMode: v })}
+                >
+                  {v ? 'on' : 'off'}
                 </button>
               ))}
             </div>
@@ -263,16 +174,56 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div className="setting-row">
             <div className="setting-info">
               <h4>stop on error</h4>
-              <p>Mencegah kursor maju jika huruf yang diketik salah.</p>
+              <p>Mencegah kursor maju jika huruf atau kata yang diketik salah.</p>
             </div>
             <div className="setting-controls">
-              {(['off', 'letter'] as const).map((v) => (
+              {(['off', 'word', 'letter'] as const).map((v) => (
                 <button
                   key={v}
                   className={`secondary-btn ${settings.stopOnError === v ? 'active' : ''}`}
                   onClick={() => onUpdateSettings({ stopOnError: v })}
                 >
                   {v}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {matches('confidence mode') && (
+          <div className="setting-row">
+            <div className="setting-info">
+              <h4>confidence mode</h4>
+              <p>Nonaktifkan Backspace ke kata sebelumnya (on) atau seluruh Backspace (max).</p>
+            </div>
+            <div className="setting-controls">
+              {(['off', 'on', 'max'] as const).map((v) => (
+                <button
+                  key={v}
+                  className={`secondary-btn ${settings.confidenceMode === v ? 'active' : ''}`}
+                  onClick={() => onUpdateSettings({ confidenceMode: v })}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {matches('hide extra letters') && (
+          <div className="setting-row">
+            <div className="setting-info">
+              <h4>hide extra letters</h4>
+              <p>Jangan tampilkan huruf berlebih yang diketik melewati panjang kata.</p>
+            </div>
+            <div className="setting-controls">
+              {[false, true].map((v) => (
+                <button
+                  key={String(v)}
+                  className={`secondary-btn ${settings.hideExtraLetters === v ? 'active' : ''}`}
+                  onClick={() => onUpdateSettings({ hideExtraLetters: v })}
+                >
+                  {v ? 'on' : 'off'}
                 </button>
               ))}
             </div>
@@ -297,6 +248,25 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   onClick={() => onUpdateSettings({ soundOnClick: s })}
                 >
                   {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {matches('play sound on error') && (
+          <div className="setting-row">
+            <div className="setting-info">
+              <h4>play sound on error</h4>
+              <p>Bunyikan nada error saat mengetik huruf yang salah.</p>
+            </div>
+            <div className="setting-controls">
+              {[false, true].map((v) => (
+                <button
+                  key={String(v)}
+                  className={`secondary-btn ${settings.soundOnError === v ? 'active' : ''}`}
+                  onClick={() => onUpdateSettings({ soundOnError: v })}
+                >
+                  {v ? 'on' : 'off'}
                 </button>
               ))}
             </div>
@@ -385,6 +355,75 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   onClick={() => onUpdateSettings({ fontFamily: f })}
                 >
                   {f}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {matches('live indicators', 'live wpm live accuracy live progress') && (
+          <div className="setting-row">
+            <div className="setting-info">
+              <h4>live indicators</h4>
+              <p>Tampilkan timer/progress, live WPM, dan live akurasi saat mengetik.</p>
+            </div>
+            <div className="setting-controls">
+              <button
+                className={`secondary-btn ${settings.liveProgress ? 'active' : ''}`}
+                onClick={() => onUpdateSettings({ liveProgress: !settings.liveProgress })}
+              >
+                progress
+              </button>
+              <button
+                className={`secondary-btn ${settings.liveWpm ? 'active' : ''}`}
+                onClick={() => onUpdateSettings({ liveWpm: !settings.liveWpm })}
+              >
+                live wpm
+              </button>
+              <button
+                className={`secondary-btn ${settings.liveAcc ? 'active' : ''}`}
+                onClick={() => onUpdateSettings({ liveAcc: !settings.liveAcc })}
+              >
+                live acc
+              </button>
+            </div>
+          </div>
+        )}
+
+        {matches('smooth line scroll') && (
+          <div className="setting-row">
+            <div className="setting-info">
+              <h4>smooth line scroll</h4>
+              <p>Animasi gulir baris kata ke atas saat pindah baris.</p>
+            </div>
+            <div className="setting-controls">
+              {[false, true].map((v) => (
+                <button
+                  key={String(v)}
+                  className={`secondary-btn ${settings.smoothLineScroll === v ? 'active' : ''}`}
+                  onClick={() => onUpdateSettings({ smoothLineScroll: v })}
+                >
+                  {v ? 'on' : 'off'}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {matches('always show decimal places') && (
+          <div className="setting-row">
+            <div className="setting-info">
+              <h4>always show decimal places</h4>
+              <p>Tampilkan angka desimal pada WPM dan akurasi.</p>
+            </div>
+            <div className="setting-controls">
+              {[false, true].map((v) => (
+                <button
+                  key={String(v)}
+                  className={`secondary-btn ${settings.alwaysShowDecimal === v ? 'active' : ''}`}
+                  onClick={() => onUpdateSettings({ alwaysShowDecimal: v })}
+                >
+                  {v ? 'on' : 'off'}
                 </button>
               ))}
             </div>

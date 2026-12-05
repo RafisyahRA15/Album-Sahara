@@ -23,28 +23,18 @@ export const AboutPage: React.FC<AboutPageProps> = ({ user }) => {
     <div className="page-container">
       <h1 className="page-title">
         <Info size={26} style={{ color: 'var(--main-color)' }} />
-        About Monkeytype Clone
+        About
       </h1>
 
       <div className="card-box" style={{ lineHeight: 1.7, fontSize: '0.92rem' }}>
-        <p style={{ color: 'var(--sub-color)', marginBottom: '0.75rem' }}>
-          Inspired by <strong style={{ color: 'var(--text-color)' }}>Monkeytype</strong> (originally created by Miodec on 15th of May, 2020).
-          Versi clone ini dibuat dengan tampilan, tema, mode, dan navigasi yang sama persis, ditambah sistem skor khusus:
+        <p style={{ color: 'var(--sub-color)' }}>
+          Monkeytype is a minimalistic and customizable typing test. It features many test modes,
+          an account system to save your typing speed history, and user-configurable features such as
+          themes, sounds, a smooth caret, and more. Monkeytype attempts to emulate the experience of
+          natural keyboard typing during a typing test, by unobtrusively presenting the text prompts
+          and displaying typed characters in-place, providing straightforward, real-time feedback on
+          typos, speed, and accuracy.
         </p>
-        <ul style={{ paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-          <li>
-            <strong style={{ color: 'var(--error-color)' }}>Kesalahan per huruf mengurangi WPM:</strong>{' '}
-            Setiap huruf salah yang aktif langsung memotong WPM sesuai penalti yang diatur (default <code>-2.0 WPM</code> per huruf).
-          </li>
-          <li>
-            <strong style={{ color: '#5ec2a6' }}>Backspace huruf yang salah:</strong>{' '}
-            Kamu bisa menekan <code>Backspace</code> (bahkan mundur ke kata sebelumnya) untuk menghapus huruf salah dan memulihkan penalti WPM-nya!
-          </li>
-          <li>
-            <strong style={{ color: 'var(--main-color)' }}>Kenaikan WPM per 1 huruf benar:</strong>{' '}
-            Saat mengetik, indikator real-time menampilkan berapa <code>+WPM</code> yang naik setiap 1 huruf benar diketik (baik mode Hybrid dinamis maupun mode Fixed per huruf).
-          </li>
-        </ul>
       </div>
 
       {/* Stats Grid */}

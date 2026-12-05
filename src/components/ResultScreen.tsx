@@ -47,6 +47,17 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   const [replayText, setReplayText] = useState('');
 
   useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Tab' && settings.quickRestart === 'tab') {
+        e.preventDefault();
+        onNextTest();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onNextTest, settings.quickRestart]);
+
+  useEffect(() => {
     if (!isReplaying) return;
     if (result.replayEvents.length === 0) {
       setIsReplaying(false);
@@ -83,10 +94,17 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
     new Set(result.wordHistory.filter((w) => w.hasError).map((w) => w.target))
   );
 
-  // SVG Chart computations
-  const points = result.chartData.length > 0
+  // SVG Chart computations (ensure at least 2 points so SVG path always draws a line)
+  const rawPoints = result.chartData.length > 0
     ? result.chartData
     : [{ second: 1, wpm: result.wpm, raw: result.rawWpm, burst: result.rawWpm, errors: result.incorrectChars }];
+
+  const points = rawPoints.length === 1
+    ? [
+        { second: 0, wpm: rawPoints[0].wpm, raw: rawPoints[0].raw, burst: rawPoints[0].burst, errors: 0 },
+        rawPoints[0],
+      ]
+    : rawPoints;
 
   const chartW = 720;
   const chartH = 190;
@@ -119,7 +137,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       .join(' ');
 
   const handleCopySummary = () => {
-    const summary = `Monkeytype Clone | ${result.mode} ${result.modeDetail} (${result.language}) | WPM: ${Math.round(result.wpm)} | Raw: ${Math.round(result.rawWpm)} | Acc: ${result.accuracy.toFixed(1)}% | Cons: ${result.consistency.toFixed(0)}% | Backspaced Errors: ${result.backspacedErrors}`;
+    const summary = `Monkeytype | ${result.mode} ${result.modeDetail} (${result.language}) | WPM: ${Math.round(result.wpm)} | Raw: ${Math.round(result.rawWpm)} | Acc: ${result.accuracy.toFixed(1)}% | Cons: ${result.consistency.toFixed(0)}%`;
     navigator.clipboard.writeText(summary).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
@@ -132,7 +150,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
     <div className="result-screen">
       <div className="result-top-grid">
         <div className="result-primary-stats">
-          <div className="result-stat-big">
+          <div className="result-stat-big" title={`${result.wpm.toFixed(2)} ${unitLabel}`}>
             <div className="label">
               <span>{unitLabel}</span>
               {result.isPb && (
@@ -146,7 +164,10 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
             </div>
           </div>
 
-          <div className="result-stat-big">
+          <div
+            className="result-stat-big"
+            title={`${result.accuracy.toFixed(2)}%\n${result.correctChars} correct\n${result.incorrectChars} incorrect`}
+          >
             <div className="label">acc</div>
             <div className="value">
               {settings.alwaysShowDecimal
@@ -317,7 +338,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       <div className="result-bottom-stats">
         <div className="result-mini-stat">
           <div className="label">test type</div>
-          <div className="value" style={{ fontSize: '1.05rem' }}>
+          <div className="value" style={{ fontSize: '1.35rem' }}>
             {result.mode} {result.modeDetail}
           </div>
           <div className="sub">
@@ -327,7 +348,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           </div>
         </div>
 
-        <div className="result-mini-stat">
+        <div className="result-mini-stat" title={`${result.rawWpm.toFixed(2)} ${unitLabel}`}>
           <div className="label">raw</div>
           <div className="value">
             {formatSpeedUnit(result.rawWpm, unitLabel, settings.alwaysShowDecimal)}
@@ -336,7 +357,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
 
         <div className="result-mini-stat">
           <div className="label">characters</div>
-          <div className="value" style={{ fontSize: '1.15rem' }}>
+          <div className="value" style={{ fontSize: '1.65rem' }}>
             {result.correctChars}/
             <span style={{ color: 'var(--error-color)' }}>{result.incorrectChars}</span>/
             {result.extraChars}/{result.missedChars}
@@ -349,35 +370,9 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           <div className="value">{Math.round(result.consistency)}%</div>
         </div>
 
-        <div className="result-mini-stat">
+        <div className="result-mini-stat" title={`${result.elapsedSeconds.toFixed(2)}s`}>
           <div className="label">time</div>
-          <div className="value">{result.elapsedSeconds.toFixed(1)}s</div>
-        </div>
-      </div>
-
-      {/* Clone Custom Rules Breakdown */}
-      <div className="clone-breakdown-card">
-        <div>
-          <span style={{ color: 'var(--sub-color)' }}>base wpm: </span>
-          <strong>{Math.round(result.baseWpm)}</strong>
-        </div>
-        <div>
-          <span style={{ color: 'var(--sub-color)' }}>naik / 1 huruf benar: </span>
-          <strong style={{ color: 'var(--main-color)' }}>
-            +{result.avgGainPerCorrectLetter.toFixed(2)} wpm
-          </strong>
-        </div>
-        <div>
-          <span style={{ color: 'var(--sub-color)' }}>penalti kesalahan tersisa: </span>
-          <strong style={{ color: 'var(--error-color)' }}>
-            -{result.totalPenaltyWpm.toFixed(1)} wpm
-          </strong>
-        </div>
-        <div>
-          <span style={{ color: 'var(--sub-color)' }}>huruf salah di-backspace: </span>
-          <strong style={{ color: '#5ec2a6' }}>
-            {result.backspacedErrors} huruf
-          </strong>
+          <div className="value">{Math.round(result.elapsedSeconds)}s</div>
         </div>
       </div>
 
@@ -395,7 +390,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           >
             Sign in
           </button>{' '}
-          to save your result & appear on the local leaderboard.
+          to save your result
         </div>
       )}
 
@@ -450,7 +445,13 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
       {showWordsHistory && (
         <div className="word-history-panel">
           {result.wordHistory.map((item, idx) => (
-            <span key={idx} style={{ display: 'inline-flex' }}>
+            <span
+              key={idx}
+              style={{
+                display: 'inline-flex',
+                borderBottom: item.hasError ? '2px solid var(--error-color)' : '2px solid transparent',
+              }}
+            >
               {item.target.split('').map((ch, cIdx) => {
                 const typedCh = item.typed[cIdx];
                 let color = 'var(--sub-color)';

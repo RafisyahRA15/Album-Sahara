@@ -1,12 +1,15 @@
 import React from 'react';
 import {
   Code,
+  FileText,
   GitBranch,
   Heart,
+  Lock,
   Mail,
   MessageSquare,
   Palette,
   Shield,
+  Twitter,
 } from 'lucide-react';
 import { PageRoute } from '../types';
 
@@ -60,7 +63,7 @@ export const Footer: React.FC<FooterProps> = ({
           </button>
           <a
             className="footer-link"
-            href="https://github.com"
+            href="https://github.com/monkeytypegame/monkeytype"
             target="_blank"
             rel="noreferrer"
           >
@@ -68,17 +71,37 @@ export const Footer: React.FC<FooterProps> = ({
           </a>
           <a
             className="footer-link"
-            href="https://discord.com"
+            href="https://discord.gg/monkeytype"
             target="_blank"
             rel="noreferrer"
           >
             <MessageSquare size={14} /> discord
           </a>
+          <a
+            className="footer-link"
+            href="https://x.com/monkeytype"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Twitter size={14} /> twitter
+          </a>
           <button
             className="footer-link"
             onClick={() => onNavigate('/about')}
           >
-            <Shield size={14} /> terms & privacy
+            <FileText size={14} /> terms
+          </button>
+          <button
+            className="footer-link"
+            onClick={() => onNavigate('/about')}
+          >
+            <Shield size={14} /> security
+          </button>
+          <button
+            className="footer-link"
+            onClick={() => onNavigate('/about')}
+          >
+            <Lock size={14} /> privacy
           </button>
         </div>
 
@@ -90,7 +113,7 @@ export const Footer: React.FC<FooterProps> = ({
             className="footer-link"
             onClick={() => onOpenModal('version')}
           >
-            <GitBranch size={14} /> v26.43.0-clone
+            <GitBranch size={14} /> v26.43.0
           </button>
         </div>
       </div>

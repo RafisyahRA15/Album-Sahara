@@ -29,7 +29,7 @@ export const Header: React.FC<HeaderProps> = ({
   const level = user ? Math.floor(user.xp / 250) + 1 : 1;
 
   return (
-    <header className={`mt-header ${focusMode ? 'focus-hidden' : ''}`}>
+    <header className={`mt-header ${focusMode ? 'focus-mode' : ''}`}>
       <div className="mt-header-left">
         <div
           className="mt-logo"
@@ -45,7 +45,7 @@ export const Header: React.FC<HeaderProps> = ({
             viewBox="0 0 36 24"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
-            style={{ color: 'var(--main-color)' }}
+            className="mt-logo-icon"
           >
             <rect
               x="1"
@@ -70,7 +70,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        <nav className="mt-nav" aria-label="Primary navigation">
+        <nav className={`mt-nav ${focusMode ? 'focus-hidden' : ''}`} aria-label="Primary navigation">
           <button
             className={`icon-btn ${route === '/' ? 'active' : ''}`}
             onClick={() => onNavigate('/')}
@@ -102,7 +102,7 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
       </div>
 
-      <div className="mt-header-right">
+      <div className={`mt-header-right ${focusMode ? 'focus-hidden' : ''}`}>
         <button
           className="icon-btn"
           onClick={onOpenNotifications}
@@ -115,15 +115,14 @@ export const Header: React.FC<HeaderProps> = ({
           className="user-pill"
           onClick={() => onNavigate('/login')}
           title={user ? `Signed in as ${user.username}` : 'Login / Register'}
+          aria-label={user ? `Signed in as ${user.username}` : 'Login / Register'}
         >
           <User size={18} />
-          {user ? (
+          {user && (
             <>
               <span>{user.username}</span>
               <span className="user-level">lvl {level}</span>
             </>
-          ) : (
-            <span style={{ fontSize: '0.8rem' }}>login</span>
           )}
         </button>
       </div>

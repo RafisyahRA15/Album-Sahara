@@ -12,6 +12,7 @@ import {
   Edit3,
   Globe,
   Hash,
+  MousePointer,
   Quote,
   RotateCcw,
   SlidersHorizontal,
@@ -37,15 +38,16 @@ import {
 } from '../data/wordlists';
 import { playKeySound } from '../utils/sound';
 import { calculateCloneWpm, formatSpeedUnit } from '../utils/wpmEngine';
+import { WPM_RULES } from '../config/wpmRules';
 
 interface TypingTestProps {
   config: TestConfig;
   settings: AppSettings;
+  focusMode: boolean;
   onUpdateConfig: (patch: Partial<TestConfig>) => void;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onFocusModeChange: (active: boolean) => void;
   onComplete: (result: TestResult) => void;
-  onOpenCloneRulesModal: () => void;
   repeatWordsOverride?: string[] | null;
   clearRepeatOverride: () => void;
   restartSignal: number;
@@ -60,11 +62,11 @@ interface DeltaFeedback {
 export const TypingTest: React.FC<TypingTestProps> = ({
   config,
   settings,
+  focusMode,
   onUpdateConfig,
   onUpdateSettings,
   onFocusModeChange,
   onComplete,
-  onOpenCloneRulesModal,
   repeatWordsOverride,
   clearRepeatOverride,
   restartSignal,
@@ -96,8 +98,36 @@ export const TypingTest: React.FC<TypingTestProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const wordsInnerRef = useRef<HTMLDivElement>(null);
   const wordRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const restartBtnRef = useRef<HTMLButtonElement>(null);
   const [scrollOffsetY, setScrollOffsetY] = useState(0);
-  const [caretPos, setCaretPos] = useState({ left: 0, top: 0 });
+  const scrollOffsetYRef = useRef(0);
+  const [caretPos, setCaretPos] = useState({ left: 0, top: 0, height: 32 });
+  const [snapCaret, setSnapCaret] = useState(true);
+  const [testFadeKey, setTestFadeKey] = useState(0);
+  const [isTypingIdle, setIsTypingIdle] = useState(true);
+  const idleTimerRef = useRef<number | null>(null);
+
+  const wordsRef = useRef(words);
+  const typedWordsRef = useRef(typedWords);
+  const wordIndexRef = useRef(wordIndex);
+  const backspacedErrorsRef = useRef(backspacedErrors);
+  const totalKeystrokesRef = useRef(totalKeystrokes);
+
+  wordsRef.current = words;
+  typedWordsRef.current = typedWords;
+  wordIndexRef.current = wordIndex;
+  backspacedErrorsRef.current = backspacedErrors;
+  totalKeystrokesRef.current = totalKeystrokes;
+
+  const markTypingActive = useCallback(() => {
+    setIsTypingIdle(false);
+    if (idleTimerRef.current) {
+      window.clearTimeout(idleTimerRef.current);
+    }
+    idleTimerRef.current = window.setTimeout(() => {
+      setIsTypingIdle(true);
+    }, 500);
+  }, []);
 
   const startTimeRef = useRef<number | null>(null);
   const chartDataRef = useRef<ChartPoint[]>([]);
@@ -200,6 +230,14 @@ export const TypingTest: React.FC<TypingTestProps> = ({
       setTotalKeystrokes(0);
       setDeltaFeedback(null);
       setScrollOffsetY(0);
+      scrollOffsetYRef.current = 0;
+      setSnapCaret(true);
+      setTestFadeKey((k) => k + 1);
+      wordRefs.current.length = nextWords.length;
+      setIsTypingIdle(true);
+      if (idleTimerRef.current) {
+        window.clearTimeout(idleTimerRef.current);
+      }
 
       startTimeRef.current = null;
       chartDataRef.current = [];
@@ -266,7 +304,7 @@ export const TypingTest: React.FC<TypingTestProps> = ({
         totalTypedChars: Math.max(finalTotalKeys, stats.correctChars + stats.activeErrors),
         activeErrors: stats.activeErrors,
         elapsedMs: finalElapsedMs,
-        rules: settings.cloneRules,
+        rules: WPM_RULES,
       });
 
       const totalAttempts = stats.correctChars + stats.activeErrors + finalBackspacedErrors;
@@ -306,6 +344,21 @@ export const TypingTest: React.FC<TypingTestProps> = ({
           ? config.quoteLength
           : config.mode;
 
+      const finalSec = Math.max(1, Math.round(finalElapsedMs / 1000));
+      const finalChartData = [...chartDataRef.current];
+      if (
+        finalChartData.length === 0 ||
+        finalChartData[finalChartData.length - 1].second < finalSec
+      ) {
+        finalChartData.push({
+          second: finalSec,
+          wpm: calc.wpm,
+          raw: calc.rawWpm,
+          burst: secCharsRef.current > 0 ? (secCharsRef.current / 5) * 60 : calc.rawWpm,
+          errors: secErrorsRef.current,
+        });
+      }
+
       onComplete({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         timestamp: Date.now(),
@@ -328,7 +381,7 @@ export const TypingTest: React.FC<TypingTestProps> = ({
         punctuation: config.punctuation,
         numbers: config.numbers,
         isPb: false,
-        chartData: [...chartDataRef.current],
+        chartData: finalChartData,
         wordHistory,
         replayEvents: [...replayEventsRef.current],
         quoteAuthor,
@@ -345,12 +398,11 @@ export const TypingTest: React.FC<TypingTestProps> = ({
       onComplete,
       onFocusModeChange,
       quoteAuthor,
-      settings.cloneRules,
       settings.language,
     ]
   );
 
-  // Timer loop while running
+  // Timer loop while running (uses refs so keystrokes never reset the interval)
   useEffect(() => {
     if (!isRunning) return;
 
@@ -360,16 +412,22 @@ export const TypingTest: React.FC<TypingTestProps> = ({
       const elapsed = now - startTimeRef.current;
       setElapsedMs(elapsed);
 
+      const curWords = wordsRef.current;
+      const curTyped = typedWordsRef.current;
+      const curWIdx = wordIndexRef.current;
+      const curBackspaced = backspacedErrorsRef.current;
+      const curTotalKeys = totalKeystrokesRef.current;
+
       const sec = Math.floor(elapsed / 1000);
       if (sec > lastSampledSecRef.current) {
         lastSampledSecRef.current = sec;
-        const stats = computeCharStats(words, typedWords, wordIndex);
+        const stats = computeCharStats(curWords, curTyped, curWIdx);
         const calc = calculateCloneWpm({
           correctChars: stats.correctChars,
-          totalTypedChars: Math.max(totalKeystrokes, stats.correctChars),
+          totalTypedChars: Math.max(curTotalKeys, stats.correctChars),
           activeErrors: stats.activeErrors,
           elapsedMs: elapsed,
-          rules: settings.cloneRules,
+          rules: WPM_RULES,
         });
         const burstWpm = (secCharsRef.current / 5) * 60;
         chartDataRef.current.push({
@@ -386,52 +444,50 @@ export const TypingTest: React.FC<TypingTestProps> = ({
       if (config.mode === 'time' && elapsed >= config.time * 1000) {
         clearInterval(interval);
         finishTest(
-          words,
-          typedWords,
-          wordIndex,
+          curWords,
+          curTyped,
+          curWIdx,
           config.time * 1000,
-          backspacedErrors,
-          totalKeystrokes
+          curBackspaced,
+          curTotalKeys
         );
       }
     }, 100);
 
     return () => clearInterval(interval);
-  }, [
-    isRunning,
-    config.mode,
-    config.time,
-    words,
-    typedWords,
-    wordIndex,
-    backspacedErrors,
-    totalKeystrokes,
-    computeCharStats,
-    settings.cloneRules,
-    finishTest,
-  ]);
+  }, [isRunning, config.mode, config.time, computeCharStats, finishTest]);
 
   // Update caret position and 3-line scroll offset
-  useLayoutEffect(() => {
+  const updateCaretAndScroll = useCallback(() => {
     const wordEl = wordRefs.current[wordIndex];
     const innerEl = wordsInnerRef.current;
     if (!wordEl || !innerEl) return;
 
-    // Scroll line if needed (keep active line on row 1 or 2)
-    const lineHeight = wordEl.offsetHeight || 40;
+    const computed = window.getComputedStyle(wordEl);
+    const marginY =
+      (parseFloat(computed.marginTop) || 0) + (parseFloat(computed.marginBottom) || 0);
+    const rowStep = (wordEl.offsetHeight || 40) + marginY;
     const wordTop = wordEl.offsetTop;
+
     if (config.mode !== 'zen') {
-      if (wordTop - scrollOffsetY >= lineHeight * 2) {
-        setScrollOffsetY(wordTop - lineHeight);
-      } else if (wordTop < scrollOffsetY) {
-        setScrollOffsetY(Math.max(0, wordTop));
+      if (wordTop - scrollOffsetYRef.current >= rowStep * 1.8) {
+        const nextScroll = Math.max(0, wordTop - rowStep);
+        scrollOffsetYRef.current = nextScroll;
+        setScrollOffsetY(nextScroll);
+      } else if (wordTop < scrollOffsetYRef.current) {
+        const nextScroll = Math.max(0, wordTop);
+        scrollOffsetYRef.current = nextScroll;
+        setScrollOffsetY(nextScroll);
       }
     }
 
     const typed = typedWords[wordIndex] ?? '';
     const letterEls = wordEl.querySelectorAll<HTMLElement>('.letter');
     let left = wordEl.offsetLeft;
-    const top = wordEl.offsetTop;
+    const firstLetter = letterEls[0];
+    const letterH = firstLetter?.offsetHeight || wordEl.offsetHeight || 32;
+    const caretH = Math.round(letterH * 1.05);
+    const top = wordEl.offsetTop + Math.round((wordEl.offsetHeight - caretH) / 2);
 
     if (typed.length > 0 && letterEls.length > 0) {
       const idx = Math.min(typed.length - 1, letterEls.length - 1);
@@ -439,18 +495,39 @@ export const TypingTest: React.FC<TypingTestProps> = ({
       if (targetLetter) {
         left = wordEl.offsetLeft + targetLetter.offsetLeft + targetLetter.offsetWidth;
       }
-    } else if (letterEls.length > 0) {
-      left = wordEl.offsetLeft + letterEls[0].offsetLeft;
+    } else if (firstLetter) {
+      left = wordEl.offsetLeft + firstLetter.offsetLeft;
     }
 
-    setCaretPos({ left, top: top + 3 });
-  }, [wordIndex, typedWords, words, scrollOffsetY, config.mode, settings.fontSize]);
+    setCaretPos({ left, top, height: caretH });
+  }, [wordIndex, typedWords, config.mode]);
 
-  // Global Tab+Enter shortcut
+  useLayoutEffect(() => {
+    updateCaretAndScroll();
+    if (snapCaret) {
+      const raf = requestAnimationFrame(() => setSnapCaret(false));
+      return () => cancelAnimationFrame(raf);
+    }
+  }, [updateCaretAndScroll, words, settings.fontSize, settings.fontFamily, snapCaret]);
+
+  useEffect(() => {
+    const onResize = () => updateCaretAndScroll();
+    window.addEventListener('resize', onResize);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => updateCaretAndScroll()).catch(() => {});
+    }
+    return () => window.removeEventListener('resize', onResize);
+  }, [updateCaretAndScroll]);
+
+  // Global Tab+Enter & "press any key to focus"
   useEffect(() => {
     const onGlobalKeyDown = (e: KeyboardEvent) => {
       if (typeof e.getModifierState === 'function') {
         setCapsLock(e.getModifierState('CapsLock'));
+      }
+
+      if (showLangModal || showCustomModal || showCustomTimeModal || showMobileConfig) {
+        return;
       }
 
       if (e.key === 'Tab') {
@@ -459,19 +536,45 @@ export const TypingTest: React.FC<TypingTestProps> = ({
           initTest();
           return;
         }
+        e.preventDefault();
+        restartBtnRef.current?.focus();
         tabPressedRef.current = true;
         setTimeout(() => {
           tabPressedRef.current = false;
-        }, 600);
-      } else if (e.key === 'Enter' && tabPressedRef.current) {
+        }, 800);
+        return;
+      }
+
+      if (e.key === 'Enter' && tabPressedRef.current) {
         e.preventDefault();
         tabPressedRef.current = false;
         initTest();
+        return;
+      }
+
+      // If typing input lost focus, pressing any typing key refocuses it
+      if (
+        document.activeElement !== inputRef.current &&
+        document.activeElement !== restartBtnRef.current &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key.length === 1 || e.key === 'Backspace')
+      ) {
+        inputRef.current?.focus();
+        setIsFocused(true);
       }
     };
     window.addEventListener('keydown', onGlobalKeyDown);
     return () => window.removeEventListener('keydown', onGlobalKeyDown);
-  }, [initTest, settings.quickRestart]);
+  }, [
+    initTest,
+    settings.quickRestart,
+    showLangModal,
+    showCustomModal,
+    showCustomTimeModal,
+    showMobileConfig,
+  ]);
 
   // Handle typing keydown on hidden input
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -486,12 +589,26 @@ export const TypingTest: React.FC<TypingTestProps> = ({
       return;
     }
 
+    // Shift + Enter finishes Zen mode
+    if (config.mode === 'zen' && e.key === 'Enter' && e.shiftKey && isRunning) {
+      e.preventDefault();
+      const nowMs = startTimeRef.current ? performance.now() - startTimeRef.current : 0;
+      finishTest(words, typedWords, wordIndex, nowMs, backspacedErrors, totalKeystrokes);
+      return;
+    }
+
     // Start test on first valid key
     const isPrintable = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
     if (!isRunning && (isPrintable || e.key === ' ')) {
       startTimeRef.current = performance.now();
       setIsRunning(true);
       onFocusModeChange(true);
+    } else if (isRunning && (isPrintable || e.key === ' ' || e.key === 'Backspace')) {
+      onFocusModeChange(true);
+    }
+
+    if (isPrintable || e.key === ' ' || e.key === 'Backspace') {
+      markTypingActive();
     }
 
     const nowMs = startTimeRef.current ? performance.now() - startTimeRef.current : 0;
@@ -518,11 +635,11 @@ export const TypingTest: React.FC<TypingTestProps> = ({
           setTypedWords(nextTyped);
           if (recoveredCount > 0) {
             setBackspacedErrors((b) => b + recoveredCount);
-            if (settings.cloneRules.backspaceRecovery && settings.cloneRules.enableErrorPenalty) {
+            if (WPM_RULES.backspaceRecovery && WPM_RULES.enableErrorPenalty && WPM_RULES.showKeystrokeWpmDelta) {
               const recWpm =
                 recoveredCount *
-                settings.cloneRules.errorPenaltyWpm *
-                settings.cloneRules.backspaceRecoveryRatio;
+                WPM_RULES.errorPenaltyWpm *
+                WPM_RULES.backspaceRecoveryRatio;
               setDeltaFeedback({
                 id: Date.now(),
                 text: `↺ +${recWpm.toFixed(1)} wpm (${recoveredCount} err fixed)`,
@@ -557,13 +674,13 @@ export const TypingTest: React.FC<TypingTestProps> = ({
         if (wasError) {
           setBackspacedErrors((b) => b + 1);
           if (
-            settings.cloneRules.backspaceRecovery &&
-            settings.cloneRules.enableErrorPenalty &&
-            settings.cloneRules.showKeystrokeWpmDelta
+            WPM_RULES.backspaceRecovery &&
+            WPM_RULES.enableErrorPenalty &&
+            WPM_RULES.showKeystrokeWpmDelta
           ) {
             const recoveredWpm =
-              settings.cloneRules.errorPenaltyWpm *
-              settings.cloneRules.backspaceRecoveryRatio;
+              WPM_RULES.errorPenaltyWpm *
+              WPM_RULES.backspaceRecoveryRatio;
             setDeltaFeedback({
               id: Date.now(),
               text: `↺ +${recoveredWpm.toFixed(1)} wpm`,
@@ -574,7 +691,7 @@ export const TypingTest: React.FC<TypingTestProps> = ({
         playKeySound(settings.soundOnClick, settings.soundVolume);
       } else if (
         wordIndex > 0 &&
-        (settings.cloneRules.allowBackspacePreviousWord || settings.freedomMode) &&
+        (WPM_RULES.allowBackspacePreviousWord || settings.freedomMode) &&
         settings.confidenceMode === 'off'
       ) {
         // Jump back to previous word if it has errors or freedomMode is on
@@ -592,8 +709,21 @@ export const TypingTest: React.FC<TypingTestProps> = ({
     if (e.key === ' ') {
       e.preventDefault();
       const currentTyped = typedWords[wordIndex] ?? '';
+      const targetWord = words[wordIndex] ?? '';
       if (currentTyped.length === 0 && settings.strictSpace) return;
       if (currentTyped.length === 0) return;
+
+      if (config.mode !== 'zen' && currentTyped !== targetWord) {
+        if (settings.stopOnError === 'word') {
+          playKeySound(settings.soundOnClick, settings.soundVolume, true, settings.soundOnError);
+          return;
+        }
+        if (settings.difficulty === 'expert') {
+          playKeySound(settings.soundOnClick, settings.soundVolume, true, settings.soundOnError);
+          finishTest(words, typedWords, wordIndex, nowMs, backspacedErrors, totalKeystrokes);
+          return;
+        }
+      }
 
       replayEventsRef.current.push({
         t: nowMs,
@@ -663,9 +793,15 @@ export const TypingTest: React.FC<TypingTestProps> = ({
       const charIdx = currentTyped.length;
       const isCorrect = charIdx < targetWord.length && e.key === targetWord[charIdx];
 
-      // Stop on error option
+      // Stop on error / difficulty master
       if (!isCorrect && settings.stopOnError === 'letter') {
         playKeySound(settings.soundOnClick, settings.soundVolume, true, settings.soundOnError);
+        return;
+      }
+
+      if (!isCorrect && settings.difficulty === 'master') {
+        playKeySound(settings.soundOnClick, settings.soundVolume, true, settings.soundOnError);
+        finishTest(words, typedWords, wordIndex, nowMs, backspacedErrors, totalKeystrokes);
         return;
       }
 
@@ -702,24 +838,24 @@ export const TypingTest: React.FC<TypingTestProps> = ({
         totalTypedChars: nextTotalKeys,
         activeErrors: nextStats.activeErrors,
         elapsedMs: nowMs,
-        rules: settings.cloneRules,
+        rules: WPM_RULES,
       });
 
-      if (settings.cloneRules.showKeystrokeWpmDelta) {
+      if (WPM_RULES.showKeystrokeWpmDelta) {
         if (isCorrect) {
           const delta =
-            settings.cloneRules.wpmFormulaMode === 'fixed'
-              ? settings.cloneRules.fixedWpmPerCorrectLetter
+            WPM_RULES.wpmFormulaMode === 'fixed'
+              ? WPM_RULES.fixedWpmPerCorrectLetter
               : Math.max(0.1, nextCalc.gainPerCorrectLetter);
           setDeltaFeedback({
             id: Date.now() + Math.random(),
             text: `+${delta.toFixed(1)} wpm`,
             kind: 'positive',
           });
-        } else if (settings.cloneRules.enableErrorPenalty) {
+        } else if (WPM_RULES.enableErrorPenalty) {
           setDeltaFeedback({
             id: Date.now() + Math.random(),
-            text: `-${settings.cloneRules.errorPenaltyWpm.toFixed(1)} wpm`,
+            text: `-${WPM_RULES.errorPenaltyWpm.toFixed(1)} wpm`,
             kind: 'negative',
           });
         }
@@ -728,6 +864,7 @@ export const TypingTest: React.FC<TypingTestProps> = ({
 
       // Auto-finish if last word in words/quote/custom mode is typed completely & accurately
       if (
+        config.mode !== 'time' &&
         wordIndex === words.length - 1 &&
         nextTyped[wordIndex] === targetWord
       ) {
@@ -749,7 +886,7 @@ export const TypingTest: React.FC<TypingTestProps> = ({
     totalTypedChars: Math.max(totalKeystrokes, currentStats.correctChars),
     activeErrors: currentStats.activeErrors,
     elapsedMs,
-    rules: settings.cloneRules,
+    rules: WPM_RULES,
   });
 
   const totalLiveAttempts =
@@ -761,30 +898,30 @@ export const TypingTest: React.FC<TypingTestProps> = ({
 
   const remainingTime = Math.max(0, Math.ceil(config.time - elapsedMs / 1000));
 
+  const showModifiers = config.mode === 'time' || config.mode === 'words';
+  const showRightCard = config.mode !== 'zen';
+
   const renderConfigBar = () => (
     <>
-      <div className="config-bar">
-        {(config.mode === 'time' || config.mode === 'words') && (
-          <>
-            <div className="config-group">
-              <button
-                className={`config-btn ${config.punctuation ? 'active' : ''}`}
-                onClick={() => onUpdateConfig({ punctuation: !config.punctuation })}
-              >
-                <AtSign size={14} /> punctuation
-              </button>
-              <button
-                className={`config-btn ${config.numbers ? 'active' : ''}`}
-                onClick={() => onUpdateConfig({ numbers: !config.numbers })}
-              >
-                <Hash size={14} /> numbers
-              </button>
-            </div>
-            <div className="config-spacer" />
-          </>
-        )}
+      <div className="config-bar-grid">
+        <div className={`config-card config-card-left ${!showModifiers ? 'card-hidden' : ''}`}>
+          <button
+            className={`config-btn ${config.punctuation ? 'active' : ''}`}
+            onClick={() => onUpdateConfig({ punctuation: !config.punctuation })}
+            tabIndex={showModifiers ? 0 : -1}
+          >
+            <AtSign size={14} /> punctuation
+          </button>
+          <button
+            className={`config-btn ${config.numbers ? 'active' : ''}`}
+            onClick={() => onUpdateConfig({ numbers: !config.numbers })}
+            tabIndex={showModifiers ? 0 : -1}
+          >
+            <Hash size={14} /> numbers
+          </button>
+        </div>
 
-        <div className="config-group">
+        <div className="config-card config-card-center">
           {(['time', 'words', 'quote', 'zen', 'custom'] as TestMode[]).map((m) => (
             <button
               key={m}
@@ -801,9 +938,7 @@ export const TypingTest: React.FC<TypingTestProps> = ({
           ))}
         </div>
 
-        {config.mode !== 'zen' && <div className="config-spacer" />}
-
-        <div className="config-group">
+        <div className={`config-card config-card-right ${!showRightCard ? 'card-hidden' : ''}`}>
           {config.mode === 'time' && (
             <>
               {[15, 30, 60, 120].map((sec) => (
@@ -888,65 +1023,20 @@ export const TypingTest: React.FC<TypingTestProps> = ({
 
   return (
     <div className="typing-stage">
-      <div className={`config-bar-wrap ${isRunning ? 'focus-hidden' : ''}`}>
+      <div className={`config-bar-wrap ${focusMode ? 'focus-hidden' : ''}`}>
         {renderConfigBar()}
-
-        {/* Clone Custom Rules Quick Bar */}
-        <div className="clone-rules-bar">
-          <button
-            className="clone-rule-chip"
-            onClick={onOpenCloneRulesModal}
-            title="Atur aturan WPM clone ini"
-          >
-            <span>+1 huruf benar:</span>
-            <strong>
-              {settings.cloneRules.wpmFormulaMode === 'fixed'
-                ? `+${settings.cloneRules.fixedWpmPerCorrectLetter} wpm`
-                : `~+${currentCalc.gainPerCorrectLetter.toFixed(1)} wpm`}
-            </strong>
-          </button>
-
-          <button
-            className="clone-rule-chip penalty"
-            onClick={() =>
-              onUpdateSettings({
-                cloneRules: {
-                  ...settings.cloneRules,
-                  enableErrorPenalty: !settings.cloneRules.enableErrorPenalty,
-                },
-              })
-            }
-            title="Klik untuk toggle penalti salah huruf"
-          >
-            <span>salah huruf:</span>
-            <strong>
-              {settings.cloneRules.enableErrorPenalty
-                ? `-${settings.cloneRules.errorPenaltyWpm} wpm`
-                : 'off'}
-            </strong>
-          </button>
-
-          <button
-            className="clone-rule-chip"
-            onClick={() =>
-              onUpdateSettings({
-                cloneRules: {
-                  ...settings.cloneRules,
-                  backspaceRecovery: !settings.cloneRules.backspaceRecovery,
-                },
-              })
-            }
-            title="Klik untuk toggle pemulihan WPM saat backspace huruf salah"
-          >
-            <span>backspace salah:</span>
-            <strong>
-              {settings.cloneRules.backspaceRecovery ? 'pulihkan wpm' : 'tetap penalti'}
-            </strong>
-          </button>
-        </div>
       </div>
 
-      <div className="typing-container" style={{ marginTop: '1.5rem' }}>
+      <div className="typing-container">
+        <div className="language-row">
+          <button
+            className={`language-btn ${focusMode ? 'focus-hidden' : ''}`}
+            onClick={() => setShowLangModal(true)}
+          >
+            <Globe size={14} /> {settings.language}
+          </button>
+        </div>
+
         {capsLock && settings.capsLockWarning && (
           <div style={{ display: 'flex', justifyContent: 'center' }}>
             <div className="capslock-warning">
@@ -986,7 +1076,7 @@ export const TypingTest: React.FC<TypingTestProps> = ({
               </span>
             )}
 
-            {isRunning && deltaFeedback && settings.cloneRules.showKeystrokeWpmDelta && (
+            {isRunning && deltaFeedback && WPM_RULES.showKeystrokeWpmDelta && (
               <span
                 key={deltaFeedback.id}
                 className={`wpm-delta-badge ${deltaFeedback.kind}`}
@@ -996,12 +1086,11 @@ export const TypingTest: React.FC<TypingTestProps> = ({
             )}
           </div>
 
-          <button
-            className={`language-btn ${isRunning ? 'focus-hidden' : ''}`}
-            onClick={() => setShowLangModal(true)}
-          >
-            <Globe size={14} /> {settings.language}
-          </button>
+          {config.mode === 'zen' && (
+            <span className={`zen-hint ${focusMode ? 'focus-hidden' : ''}`}>
+              shift + enter to finish zen
+            </span>
+          )}
         </div>
 
         {/* Words Box */}
@@ -1028,34 +1117,38 @@ export const TypingTest: React.FC<TypingTestProps> = ({
 
           {!isFocused && settings.showOutOfFocusWarning && (
             <div className="out-of-focus-overlay">
-              Click here or press any key to focus
+              <MousePointer size={16} />
+              <span>Click here or press any key to focus</span>
             </div>
           )}
 
           <div
+            key={testFadeKey}
             ref={wordsInnerRef}
-            className={`words-inner ${
+            className={`words-inner words-fade-in ${
               !isFocused && settings.showOutOfFocusWarning ? 'blurred' : ''
+            } ${settings.funbox === 'mirror' ? 'funbox-mirror' : ''} ${
+              settings.funbox === 'upside_down' ? 'funbox-upside-down' : ''
             }`}
             style={{
-              transform: `translateY(-${scrollOffsetY}px)`,
+              transform: `translate3d(0, -${scrollOffsetY}px, 0)`,
               transition: settings.smoothLineScroll ? 'transform 0.14s ease-out' : 'none',
             }}
           >
             {/* Caret */}
             <div
-              className={`caret style-${settings.caretStyle} ${!isRunning ? 'blink' : ''}`}
+              className={`caret style-${settings.caretStyle} ${isTypingIdle ? 'blink' : ''}`}
               style={{
-                left: `${caretPos.left}px`,
-                top: `${caretPos.top}px`,
+                height: settings.caretStyle === 'underline' ? undefined : `${caretPos.height}px`,
+                transform: `translate3d(${caretPos.left}px, ${caretPos.top}px, 0)`,
                 transition:
-                  settings.smoothCaret === 'off'
+                  snapCaret || settings.smoothCaret === 'off'
                     ? 'none'
                     : settings.smoothCaret === 'fast'
-                    ? 'left 55ms ease, top 80ms ease'
+                    ? 'transform 55ms ease-out'
                     : settings.smoothCaret === 'slow'
-                    ? 'left 130ms ease, top 160ms ease'
-                    : 'left 85ms ease, top 110ms ease',
+                    ? 'transform 130ms ease-out'
+                    : 'transform 85ms ease-out',
               }}
             />
 
@@ -1089,7 +1182,11 @@ export const TypingTest: React.FC<TypingTestProps> = ({
                     let cls = 'letter';
                     if (typedCh !== undefined) {
                       if (settings.blindMode || typedCh === ch) {
-                        cls += settings.flipTestColors ? ' flip-colors' : ' correct';
+                        if (settings.colorfulMode) {
+                          cls += ' flip-colors';
+                        } else {
+                          cls += settings.flipTestColors ? ' flip-colors' : ' correct';
+                        }
                       } else {
                         cls += ' incorrect';
                       }
@@ -1113,13 +1210,16 @@ export const TypingTest: React.FC<TypingTestProps> = ({
           </div>
         </div>
 
-        <div className="restart-row">
+        <div className={`restart-row ${focusMode ? 'focus-hidden' : ''}`}>
           <button
+            ref={restartBtnRef}
             className="restart-btn"
             onClick={() => initTest()}
-            title="Restart test (Tab + Enter)"
+            title="Restart Test"
+            aria-label="Restart Test"
           >
             <RotateCcw size={18} />
+            <span className="restart-tooltip">Restart Test</span>
           </button>
 
           {config.mode === 'zen' && isRunning && (

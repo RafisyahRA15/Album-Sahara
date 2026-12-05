@@ -21,6 +21,10 @@ export interface ThemeDef {
 }
 
 export interface CloneRulesConfig {
+  /** Multiplier applied to base WPM (e.g. 1.25 = +25% WPM boost, 1.0 = normal) */
+  wpmBoostMultiplier: number;
+  /** Extra flat WPM added per correct letter typed (boosts WPM faster as you type) */
+  wpmBoostPerCorrectLetter: number;
   /** Whether per-letter error penalty is active */
   enableErrorPenalty: boolean;
   /** WPM deducted per wrong letter typed */
@@ -31,7 +35,7 @@ export interface CloneRulesConfig {
   backspaceRecoveryRatio: number;
   /** Allow backspacing into previous words that still contain errors */
   allowBackspacePreviousWord: boolean;
-  /** Calculation mode: 'hybrid' (standard WPM - error penalty + live +WPM delta) or 'fixed' (+X WPM per correct letter, -Y WPM per error) */
+  /** Calculation mode: 'hybrid' (boosted standard WPM - error penalty) or 'fixed' (+X WPM per correct letter, -Y WPM per error) */
   wpmFormulaMode: WpmFormulaMode;
   /** Used in 'fixed' mode: WPM gained per 1 correct letter */
   fixedWpmPerCorrectLetter: number;
@@ -78,8 +82,6 @@ export interface AppSettings {
   showKeyTips: boolean;
   showOutOfFocusWarning: boolean;
   capsLockWarning: boolean;
-  // Clone custom rules
-  cloneRules: CloneRulesConfig;
 }
 
 export interface TestConfig {

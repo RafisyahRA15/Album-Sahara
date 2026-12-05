@@ -68,8 +68,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ user, onLogin, onLogout })
                   <th>wpm</th>
                   <th>raw</th>
                   <th>acc</th>
+                  <th>consistency</th>
                   <th>mode</th>
-                  <th>err backspaced</th>
                   <th>date</th>
                 </tr>
               </thead>
@@ -81,10 +81,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ user, onLogin, onLogout })
                     </td>
                     <td>{Math.round(h.rawWpm)}</td>
                     <td>{Math.round(h.accuracy)}%</td>
+                    <td>{Math.round(h.consistency)}%</td>
                     <td>
                       {h.mode} {h.modeDetail}
                     </td>
-                    <td>{h.backspacedErrors}</td>
                     <td style={{ color: 'var(--sub-color)' }}>
                       {new Date(h.timestamp).toLocaleString()}
                     </td>

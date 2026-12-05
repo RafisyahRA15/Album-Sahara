@@ -1,4 +1,5 @@
 import { CloneRulesConfig } from '../types';
+import { WPM_RULES } from '../config/wpmRules';
 
 export interface WpmCalculation {
   wpm: number;
@@ -21,9 +22,9 @@ export function calculateCloneWpm(params: {
   totalTypedChars: number;
   activeErrors: number;
   elapsedMs: number;
-  rules: CloneRulesConfig;
+  rules?: CloneRulesConfig;
 }): WpmCalculation {
-  const { correctChars, totalTypedChars, activeErrors, elapsedMs, rules } = params;
+  const { correctChars, totalTypedChars, activeErrors, elapsedMs, rules = WPM_RULES } = params;
   const elapsedSec = Math.max(elapsedMs / 1000, 0.5);
   const minutes = elapsedSec / 60;
 
@@ -37,12 +38,16 @@ export function calculateCloneWpm(params: {
   let gainPerCorrectLetter: number;
 
   if (rules.wpmFormulaMode === 'fixed') {
-    wpm = Math.max(0, correctChars * rules.fixedWpmPerCorrectLetter - penaltyWpm);
-    gainPerCorrectLetter = rules.fixedWpmPerCorrectLetter;
+    const boostedFixed = rules.fixedWpmPerCorrectLetter * rules.wpmBoostMultiplier;
+    wpm = Math.max(0, correctChars * boostedFixed - penaltyWpm);
+    gainPerCorrectLetter = boostedFixed;
   } else {
-    wpm = Math.max(0, baseWpm - penaltyWpm);
+    const boostedBase = baseWpm * rules.wpmBoostMultiplier + correctChars * rules.wpmBoostPerCorrectLetter;
+    wpm = Math.max(0, boostedBase - penaltyWpm);
     // Exact marginal WPM gain from 1 additional correct character at current elapsed time
-    gainPerCorrectLetter = 12 / Math.max(elapsedSec, 1);
+    gainPerCorrectLetter =
+      (12 / Math.max(elapsedSec, 1)) * rules.wpmBoostMultiplier +
+      rules.wpmBoostPerCorrectLetter;
   }
 
   return {

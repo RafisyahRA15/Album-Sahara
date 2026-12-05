@@ -64,7 +64,7 @@ export const LeaderboardsPage: React.FC<LeaderboardsPageProps> = ({ user }) => {
           Leaderboards
         </h1>
         <span style={{ fontSize: '0.8rem', color: 'var(--sub-color)' }}>
-          {boardType} english · local + seeded rankings
+          {boardType} english leaderboards
         </span>
       </div>
 
