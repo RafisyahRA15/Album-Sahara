@@ -493,10 +493,10 @@ export const TypingTest: React.FC<TypingTestProps> = ({
       const idx = Math.min(typed.length - 1, letterEls.length - 1);
       const targetLetter = letterEls[idx];
       if (targetLetter) {
-        left = wordEl.offsetLeft + targetLetter.offsetLeft + targetLetter.offsetWidth;
+        left = wordEl.offsetLeft + targetLetter.offsetLeft + targetLetter.offsetWidth - 1;
       }
     } else if (firstLetter) {
-      left = wordEl.offsetLeft + firstLetter.offsetLeft;
+      left = wordEl.offsetLeft + firstLetter.offsetLeft - 1;
     }
 
     setCaretPos({ left, top, height: caretH });
@@ -1047,15 +1047,16 @@ export const TypingTest: React.FC<TypingTestProps> = ({
 
         <div className="typing-meta-row">
           <div className="live-stats-row">
-            {settings.liveProgress && (
-              <span>
-                {config.mode === 'time'
-                  ? remainingTime
-                  : config.mode === 'zen'
-                  ? `${wordIndex}`
-                  : `${wordIndex}/${words.length}`}
-              </span>
-            )}
+            {settings.liveProgress &&
+              (config.mode !== 'time' || isRunning) && (
+                <span>
+                  {config.mode === 'time'
+                    ? remainingTime
+                    : config.mode === 'zen'
+                    ? `${wordIndex}`
+                    : `${wordIndex}/${words.length}`}
+                </span>
+              )}
 
             {isRunning && settings.liveWpm && (
               <span className="live-stat-sub">

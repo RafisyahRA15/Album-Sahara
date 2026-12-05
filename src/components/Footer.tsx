@@ -35,14 +35,11 @@ export const Footer: React.FC<FooterProps> = ({
       {showKeyTips && (
         <div className="key-tips">
           <span>
-            <span className="key-badge">tab</span> +{' '}
-            <span className="key-badge">enter</span> - restart test
+            <span className="key-badge">tab &gt; enter</span> - restart test
           </span>
           <span>
-            <span className="key-badge">esc</span> or{' '}
-            <span className="key-badge">ctrl</span> +{' '}
-            <span className="key-badge">shift</span> +{' '}
-            <span className="key-badge">p</span> - command line
+            <span className="key-badge">escape</span> or{' '}
+            <span className="key-badge">ctrl + shift + p</span> - command line
           </span>
         </div>
       )}
