@@ -20,7 +20,7 @@ import { CloneRulesConfig } from '../types';
  * - showKeystrokeWpmDelta    : false = sembunyikan badge +WPM/-WPM di layar
  */
 export const WPM_RULES: CloneRulesConfig = {
-  wpmBoostMultiplier: 1.25,
+  wpmBoostMultiplier: 1.10,
   wpmBoostPerCorrectLetter: 0.15,
   enableErrorPenalty: true,
   errorPenaltyWpm: 1.0,
