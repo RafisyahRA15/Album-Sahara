@@ -1,5 +1,5 @@
 import { CloneRulesConfig } from '../types';
-import { WPM_RULES } from '../config/wpmRules';
+import { ERROR_KEEP, WPM_BOOST, WPM_RULES } from '../config/wpmRules';
 
 export interface WpmCalculation {
   wpm: number;
@@ -9,46 +9,42 @@ export interface WpmCalculation {
   gainPerCorrectLetter: number;
 }
 
-/**
- * Computes WPM with the Monkeytype Clone custom rules:
- * - Hybrid mode: Base WPM = (correctChars / 5) / minutes, minus active error penalty.
- *   1 correct letter increases WPM by ~ (12 / elapsedSeconds) WPM.
- * - Fixed mode: Each correct letter adds `fixedWpmPerCorrectLetter` WPM,
- *   and each active wrong letter deducts `errorPenaltyWpm` WPM.
- * - Backspacing a wrong letter removes it from activeErrors, recovering its penalty!
- */
 export function calculateCloneWpm(params: {
   correctChars: number;
   totalTypedChars: number;
   activeErrors: number;
   elapsedMs: number;
+  perfectChars?: number;
+  wrongWordCorrectChars?: number;
   rules?: CloneRulesConfig;
 }): WpmCalculation {
-  const { correctChars, totalTypedChars, activeErrors, elapsedMs, rules = WPM_RULES } = params;
+  const {
+    correctChars,
+    totalTypedChars,
+    elapsedMs,
+    perfectChars,
+    wrongWordCorrectChars,
+    rules = WPM_RULES,
+  } = params;
+
   const elapsedSec = Math.max(elapsedMs / 1000, 0.5);
   const minutes = elapsedSec / 60;
 
   const baseWpm = (correctChars / 5) / minutes;
   const rawWpm = (totalTypedChars / 5) / minutes;
-  const penaltyWpm = rules.enableErrorPenalty
-    ? activeErrors * rules.errorPenaltyWpm
-    : 0;
 
-  let wpm: number;
-  let gainPerCorrectLetter: number;
+  const effectiveChars =
+    perfectChars !== undefined && wrongWordCorrectChars !== undefined
+      ? perfectChars + wrongWordCorrectChars * ERROR_KEEP
+      : correctChars;
 
-  if (rules.wpmFormulaMode === 'fixed') {
-    const boostedFixed = rules.fixedWpmPerCorrectLetter * rules.wpmBoostMultiplier;
-    wpm = Math.max(0, correctChars * boostedFixed - penaltyWpm);
-    gainPerCorrectLetter = boostedFixed;
-  } else {
-    const boostedBase = baseWpm * rules.wpmBoostMultiplier + correctChars * rules.wpmBoostPerCorrectLetter;
-    wpm = Math.max(0, boostedBase - penaltyWpm);
-    // Exact marginal WPM gain from 1 additional correct character at current elapsed time
-    gainPerCorrectLetter =
-      (12 / Math.max(elapsedSec, 1)) * rules.wpmBoostMultiplier +
-      rules.wpmBoostPerCorrectLetter;
-  }
+  const wpm = Math.max(
+    0,
+    ((effectiveChars / 5) / minutes) * (rules.wpmBoostMultiplier ?? WPM_BOOST)
+  );
+
+  const penaltyWpm = Math.max(0, baseWpm * WPM_BOOST - wpm);
+  const gainPerCorrectLetter = (12 / Math.max(elapsedSec, 1)) * WPM_BOOST;
 
   return {
     wpm,

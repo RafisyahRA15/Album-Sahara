@@ -168,13 +168,23 @@ export const TypingTest: React.FC<TypingTestProps> = ({
       let activeErrors = 0;
       let extraChars = 0;
       let missedChars = 0;
+      let perfectChars = 0;
+      let wrongWordCorrectChars = 0;
 
       if (config.mode === 'zen') {
         for (let i = 0; i <= currentWIdx; i++) {
           const t = currentTyped[i] ?? '';
           correctChars += t.length;
+          perfectChars += t.length;
         }
-        return { correctChars, activeErrors: 0, extraChars: 0, missedChars: 0 };
+        return {
+          correctChars,
+          activeErrors: 0,
+          extraChars: 0,
+          missedChars: 0,
+          perfectChars,
+          wrongWordCorrectChars: 0,
+        };
       }
 
       if (isJapaneseRomaji) {
@@ -182,49 +192,83 @@ export const TypingTest: React.FC<TypingTestProps> = ({
         for (let i = 0; i <= currentWIdx; i++) {
           const target = currentWords[i] ?? '';
           const jp = jpArr[i];
+          const isPast = i < currentWIdx;
           if (jp) {
             correctChars += jp.validKeystrokes;
+            const isPerfect = !jp.hasError && jp.matchedChars >= target.length;
+            if (isPerfect) {
+              perfectChars += jp.validKeystrokes + (isPast ? 1 : 0);
+            } else {
+              wrongWordCorrectChars += jp.validKeystrokes;
+            }
             if (jp.hasError) activeErrors += 1;
-            if (i < currentWIdx && jp.matchedChars < target.length) {
+            if (isPast && jp.matchedChars < target.length) {
               missedChars += target.length - jp.matchedChars;
               activeErrors += 1;
             }
           }
-          if (i < currentWIdx) {
+          if (isPast) {
             correctChars += 1;
           }
         }
-        return { correctChars, activeErrors, extraChars, missedChars };
+        return {
+          correctChars,
+          activeErrors,
+          extraChars,
+          missedChars,
+          perfectChars,
+          wrongWordCorrectChars,
+        };
       }
 
       for (let i = 0; i <= currentWIdx; i++) {
         const target = currentWords[i] ?? '';
         const typed = currentTyped[i] ?? '';
+        const isPast = i < currentWIdx;
+
+        let wordCorrect = 0;
+        let wordErrors = 0;
+        let wordExtras = 0;
 
         for (let j = 0; j < typed.length; j++) {
           if (j < target.length) {
             if (typed[j] === target[j]) {
               correctChars++;
+              wordCorrect++;
             } else {
               activeErrors++;
+              wordErrors++;
             }
           } else {
             extraChars++;
             activeErrors++;
+            wordExtras++;
           }
         }
 
-        // Count missed chars only for completed words before currentWIdx
-        if (i < currentWIdx && typed.length < target.length) {
-          missedChars += target.length - typed.length;
-        }
-        // Spaces between completed words count as 1 correct char if word had no missed/extra
-        if (i < currentWIdx) {
+        const wordMissed = isPast && typed.length < target.length ? target.length - typed.length : 0;
+        missedChars += wordMissed;
+
+        if (isPast) {
           correctChars += 1;
+        }
+
+        const isPerfect = wordErrors === 0 && wordExtras === 0 && wordMissed === 0;
+        if (isPerfect) {
+          perfectChars += wordCorrect + (isPast ? 1 : 0);
+        } else {
+          wrongWordCorrectChars += wordCorrect;
         }
       }
 
-      return { correctChars, activeErrors, extraChars, missedChars };
+      return {
+        correctChars,
+        activeErrors,
+        extraChars,
+        missedChars,
+        perfectChars,
+        wrongWordCorrectChars,
+      };
     },
     [config.mode, isJapaneseRomaji]
   );
@@ -356,6 +400,8 @@ export const TypingTest: React.FC<TypingTestProps> = ({
         totalTypedChars: Math.max(finalTotalKeys, stats.correctChars + stats.activeErrors),
         activeErrors: stats.activeErrors,
         elapsedMs: finalElapsedMs,
+        perfectChars: stats.perfectChars,
+        wrongWordCorrectChars: stats.wrongWordCorrectChars,
         rules: WPM_RULES,
       });
 
@@ -479,6 +525,8 @@ export const TypingTest: React.FC<TypingTestProps> = ({
           totalTypedChars: Math.max(curTotalKeys, stats.correctChars),
           activeErrors: stats.activeErrors,
           elapsedMs: elapsed,
+          perfectChars: stats.perfectChars,
+          wrongWordCorrectChars: stats.wrongWordCorrectChars,
           rules: WPM_RULES,
         });
         const burstWpm = (secCharsRef.current / 5) * 60;
@@ -993,6 +1041,8 @@ export const TypingTest: React.FC<TypingTestProps> = ({
         totalTypedChars: nextTotalKeys,
         activeErrors: nextStats.activeErrors,
         elapsedMs: nowMs,
+        perfectChars: nextStats.perfectChars,
+        wrongWordCorrectChars: nextStats.wrongWordCorrectChars,
         rules: WPM_RULES,
       });
 
@@ -1041,6 +1091,8 @@ export const TypingTest: React.FC<TypingTestProps> = ({
     totalTypedChars: Math.max(totalKeystrokes, currentStats.correctChars),
     activeErrors: currentStats.activeErrors,
     elapsedMs,
+    perfectChars: currentStats.perfectChars,
+    wrongWordCorrectChars: currentStats.wrongWordCorrectChars,
     rules: WPM_RULES,
   });
 
