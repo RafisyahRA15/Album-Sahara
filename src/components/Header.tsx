@@ -40,29 +40,14 @@ export const Header: React.FC<HeaderProps> = ({
           title="monkeytype"
         >
           <svg
-            width="36"
+            width="40"
             height="24"
-            viewBox="0 0 36 24"
-            fill="none"
+            viewBox="-680 -1030 300 180"
+            fill="currentColor"
             xmlns="http://www.w3.org/2000/svg"
             className="mt-logo-icon"
           >
-            <rect
-              x="1"
-              y="3"
-              width="34"
-              height="18"
-              rx="4"
-              stroke="currentColor"
-              strokeWidth="2.2"
-            />
-            <rect x="6" y="8" width="4" height="3" rx="1" fill="currentColor" />
-            <rect x="12" y="8" width="4" height="3" rx="1" fill="currentColor" />
-            <rect x="18" y="8" width="4" height="3" rx="1" fill="currentColor" />
-            <rect x="24" y="8" width="6" height="3" rx="1" fill="currentColor" />
-            <rect x="6" y="13.5" width="5" height="3" rx="1" fill="currentColor" />
-            <rect x="13" y="13.5" width="11" height="3" rx="1" fill="currentColor" />
-            <rect x="26" y="13.5" width="4" height="3" rx="1" fill="currentColor" />
+            <path d="M-650-1030h240c16.6 0 30 13.4 30 30v120c0 16.6-13.4 30-30 30h-240c-16.6 0-30-13.4-30-30v-120c0-16.6 13.4-30 30-30zm0 20c-5.5 0-10 4.5-10 10v120c0 5.5 4.5 10 10 10h240c5.5 0 10-4.5 10-10v-120c0-5.5-4.5-10-10-10h-240zm25 35h35c8.3 0 15 6.7 15 15v50c0 5.5-4.5 10-10 10s-10-4.5-10-10v-45h-20v45c0 5.5-4.5 10-10 10s-10-4.5-10-10v-50c0-8.3 6.7-15 15-15zm75 0h35c8.3 0 15 6.7 15 15v50c0 5.5-4.5 10-10 10s-10-4.5-10-10v-45h-20v45c0 5.5-4.5 10-10 10s-10-4.5-10-10v-50c0-8.3 6.7-15 15-15zm75 0h30c5.5 0 10 4.5 10 10s-4.5 10-10 10h-30c-5.5 0-10-4.5-10-10s4.5-10 10-10zm0 30h30c5.5 0 10 4.5 10 10s-4.5 10-10 10h-30c-5.5 0-10-4.5-10-10s4.5-10 10-10zm0 30h30c5.5 0 10 4.5 10 10s-4.5 10-10 10h-30c-5.5 0-10-4.5-10-10s4.5-10 10-10z" />
           </svg>
           <div className="mt-logo-text">
             <span className="mt-logo-sub">monkey see</span>

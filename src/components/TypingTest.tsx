@@ -8,6 +8,7 @@ import React, {
 import {
   AlertCircle,
   AtSign,
+  Check,
   Clock,
   Edit3,
   Globe,
@@ -15,6 +16,7 @@ import {
   MousePointer,
   Quote,
   RotateCcw,
+  Search,
   SlidersHorizontal,
   Type,
   Wind,
@@ -33,9 +35,19 @@ import {
 } from '../types';
 import {
   LANGUAGES,
+  ensureLanguageLoaded,
+  formatLanguageLabel,
   generateWords,
   getRandomQuote,
+  normalizeLanguageId,
 } from '../data/wordlists';
+import {
+  JapaneseWordState,
+  backspaceJapaneseRomaji,
+  createInitialJapaneseState,
+  isJapaneseRomajiLanguage,
+  stepJapaneseRomaji,
+} from '../utils/japaneseRomaji';
 import { playKeySound } from '../utils/sound';
 import { calculateCloneWpm, formatSpeedUnit } from '../utils/wpmEngine';
 import { WPM_RULES } from '../config/wpmRules';
@@ -74,7 +86,9 @@ export const TypingTest: React.FC<TypingTestProps> = ({
   const [words, setWords] = useState<string[]>([]);
   const [quoteAuthor, setQuoteAuthor] = useState<string | undefined>(undefined);
   const [typedWords, setTypedWords] = useState<string[]>([]);
+  const [jpStates, setJpStates] = useState<JapaneseWordState[]>([]);
   const [wordIndex, setWordIndex] = useState(0);
+  const [isLoadingLang, setIsLoadingLang] = useState(false);
 
   const [isRunning, setIsRunning] = useState(false);
   const [isFocused, setIsFocused] = useState(true);
@@ -108,15 +122,20 @@ export const TypingTest: React.FC<TypingTestProps> = ({
 
   const wordsRef = useRef(words);
   const typedWordsRef = useRef(typedWords);
+  const jpStatesRef = useRef(jpStates);
   const wordIndexRef = useRef(wordIndex);
   const backspacedErrorsRef = useRef(backspacedErrors);
   const totalKeystrokesRef = useRef(totalKeystrokes);
 
   wordsRef.current = words;
   typedWordsRef.current = typedWords;
+  jpStatesRef.current = jpStates;
   wordIndexRef.current = wordIndex;
   backspacedErrorsRef.current = backspacedErrors;
   totalKeystrokesRef.current = totalKeystrokes;
+
+  const isJapaneseRomaji =
+    isJapaneseRomajiLanguage(settings.language) && config.mode !== 'zen';
 
   const markTypingActive = useCallback(() => {
     setIsTypingIdle(false);
@@ -139,7 +158,12 @@ export const TypingTest: React.FC<TypingTestProps> = ({
 
   // Compute current character stats from typedWords vs words
   const computeCharStats = useCallback(
-    (currentWords: string[], currentTyped: string[], currentWIdx: number) => {
+    (
+      currentWords: string[],
+      currentTyped: string[],
+      currentWIdx: number,
+      currentJpStates?: JapaneseWordState[]
+    ) => {
       let correctChars = 0;
       let activeErrors = 0;
       let extraChars = 0;
@@ -151,6 +175,26 @@ export const TypingTest: React.FC<TypingTestProps> = ({
           correctChars += t.length;
         }
         return { correctChars, activeErrors: 0, extraChars: 0, missedChars: 0 };
+      }
+
+      if (isJapaneseRomaji) {
+        const jpArr = currentJpStates ?? jpStatesRef.current;
+        for (let i = 0; i <= currentWIdx; i++) {
+          const target = currentWords[i] ?? '';
+          const jp = jpArr[i];
+          if (jp) {
+            correctChars += jp.validKeystrokes;
+            if (jp.hasError) activeErrors += 1;
+            if (i < currentWIdx && jp.matchedChars < target.length) {
+              missedChars += target.length - jp.matchedChars;
+              activeErrors += 1;
+            }
+          }
+          if (i < currentWIdx) {
+            correctChars += 1;
+          }
+        }
+        return { correctChars, activeErrors, extraChars, missedChars };
       }
 
       for (let i = 0; i <= currentWIdx; i++) {
@@ -182,7 +226,7 @@ export const TypingTest: React.FC<TypingTestProps> = ({
 
       return { correctChars, activeErrors, extraChars, missedChars };
     },
-    [config.mode]
+    [config.mode, isJapaneseRomaji]
   );
 
   // Initialize / Reset Test
@@ -222,6 +266,7 @@ export const TypingTest: React.FC<TypingTestProps> = ({
       setWords(nextWords);
       setQuoteAuthor(author);
       setTypedWords(new Array(nextWords.length).fill(''));
+      setJpStates(nextWords.map(() => createInitialJapaneseState()));
       setWordIndex(0);
       setIsRunning(false);
       setElapsedMs(0);
@@ -265,12 +310,21 @@ export const TypingTest: React.FC<TypingTestProps> = ({
   );
 
   useEffect(() => {
-    if (repeatWordsOverride && repeatWordsOverride.length > 0) {
-      initTest(repeatWordsOverride);
-      clearRepeatOverride();
-    } else {
-      initTest();
-    }
+    let cancelled = false;
+    setIsLoadingLang(true);
+    ensureLanguageLoaded(settings.language).then(() => {
+      if (cancelled) return;
+      setIsLoadingLang(false);
+      if (repeatWordsOverride && repeatWordsOverride.length > 0) {
+        initTest(repeatWordsOverride);
+        clearRepeatOverride();
+      } else {
+        initTest();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [
     config.mode,
     config.time,
@@ -619,6 +673,44 @@ export const TypingTest: React.FC<TypingTestProps> = ({
       const currentTyped = typedWords[wordIndex] ?? '';
       const targetWord = words[wordIndex] ?? '';
 
+      if (isJapaneseRomaji) {
+        const curJp = jpStates[wordIndex] ?? createInitialJapaneseState();
+        if (e.ctrlKey) {
+          const nextJp = [...jpStates];
+          nextJp[wordIndex] = createInitialJapaneseState();
+          setJpStates(nextJp);
+          const nextTyped = [...typedWords];
+          nextTyped[wordIndex] = '';
+          setTypedWords(nextTyped);
+          playKeySound(settings.soundOnClick, settings.soundVolume);
+          return;
+        }
+        if (curJp.hasError || curJp.romajiBuffer.length > 0 || curJp.matchedChars > 0) {
+          const wasErr = curJp.hasError;
+          const nextState = backspaceJapaneseRomaji(targetWord, curJp);
+          const nextJp = [...jpStates];
+          nextJp[wordIndex] = nextState;
+          setJpStates(nextJp);
+          const nextTyped = [...typedWords];
+          nextTyped[wordIndex] = targetWord.slice(0, nextState.matchedChars);
+          setTypedWords(nextTyped);
+          if (wasErr) setBackspacedErrors((b) => b + 1);
+          playKeySound(settings.soundOnClick, settings.soundVolume);
+        } else if (
+          wordIndex > 0 &&
+          (WPM_RULES.allowBackspacePreviousWord || settings.freedomMode) &&
+          settings.confidenceMode === 'off'
+        ) {
+          const prevTarget = words[wordIndex - 1] ?? '';
+          const prevTyped = typedWords[wordIndex - 1] ?? '';
+          if (settings.freedomMode || prevTyped !== prevTarget) {
+            setWordIndex((w) => w - 1);
+            playKeySound(settings.soundOnClick, settings.soundVolume);
+          }
+        }
+        return;
+      }
+
       // Ctrl+Backspace: delete whole current word
       if (e.ctrlKey) {
         if (currentTyped.length > 0) {
@@ -761,6 +853,10 @@ export const TypingTest: React.FC<TypingTestProps> = ({
         );
         setWords((w) => [...w, ...extra]);
         setTypedWords((t) => [...t, ...new Array(40).fill('')]);
+        setJpStates((j) => [
+          ...j,
+          ...Array.from({ length: 40 }, () => createInitialJapaneseState()),
+        ]);
       }
 
       setWordIndex((idx) => idx + 1);
@@ -782,6 +878,67 @@ export const TypingTest: React.FC<TypingTestProps> = ({
         setTotalKeystrokes((k) => k + 1);
         secCharsRef.current += 1;
         playKeySound(settings.soundOnClick, settings.soundVolume);
+        return;
+      }
+
+      if (isJapaneseRomaji) {
+        const curJp = jpStates[wordIndex] ?? createInitialJapaneseState();
+        const step = stepJapaneseRomaji(targetWord, curJp, e.key, settings.language);
+
+        if (!step.isCorrectKey && settings.stopOnError === 'letter') {
+          playKeySound(settings.soundOnClick, settings.soundVolume, true, settings.soundOnError);
+          return;
+        }
+        if (!step.isCorrectKey && settings.difficulty === 'master') {
+          playKeySound(settings.soundOnClick, settings.soundVolume, true, settings.soundOnError);
+          finishTest(words, typedWords, wordIndex, nowMs, backspacedErrors, totalKeystrokes);
+          return;
+        }
+
+        const nextJp = [...jpStates];
+        nextJp[wordIndex] = step.nextState;
+        setJpStates(nextJp);
+
+        const nextTyped = [...typedWords];
+        nextTyped[wordIndex] = targetWord.slice(0, step.nextState.matchedChars);
+        setTypedWords(nextTyped);
+
+        const nextTotalKeys = totalKeystrokes + 1;
+        setTotalKeystrokes(nextTotalKeys);
+        secCharsRef.current += 1;
+        if (!step.isCorrectKey) {
+          secErrorsRef.current += 1;
+        }
+
+        replayEventsRef.current.push({
+          t: nowMs,
+          key: e.key,
+          wordIndex,
+          letterIndex: step.nextState.matchedChars,
+          correct: step.isCorrectKey,
+        });
+
+        playKeySound(
+          settings.soundOnClick,
+          settings.soundVolume,
+          !step.isCorrectKey,
+          settings.soundOnError
+        );
+
+        if (
+          config.mode !== 'time' &&
+          wordIndex === words.length - 1 &&
+          step.wordCompleted
+        ) {
+          finishTest(
+            words,
+            nextTyped,
+            wordIndex,
+            nowMs,
+            backspacedErrors,
+            nextTotalKeys
+          );
+        }
         return;
       }
 
@@ -1031,7 +1188,8 @@ export const TypingTest: React.FC<TypingTestProps> = ({
             className={`language-btn ${focusMode ? 'focus-hidden' : ''}`}
             onClick={() => setShowLangModal(true)}
           >
-            <Globe size={14} /> {settings.language}
+            <Globe size={14} /> {formatLanguageLabel(settings.language)}
+            {isLoadingLang ? ' ...' : ''}
           </button>
         </div>
 
@@ -1090,6 +1248,22 @@ export const TypingTest: React.FC<TypingTestProps> = ({
               shift + enter to finish zen
             </span>
           )}
+
+          {isJapaneseRomaji && (
+            <span
+              className="live-stat-sub"
+              style={{
+                color: jpStates[wordIndex]?.hasError ? 'var(--error-color)' : 'var(--sub-color)',
+                fontSize: '0.9rem',
+              }}
+            >
+              {jpStates[wordIndex]?.romajiBuffer
+                ? `romaji: ${jpStates[wordIndex].romajiBuffer}`
+                : jpStates[wordIndex]?.hasError
+                ? 'romaji: err (backspace)'
+                : 'romaji mode'}
+            </span>
+          )}
         </div>
 
         {/* Words Box */}
@@ -1133,7 +1307,7 @@ export const TypingTest: React.FC<TypingTestProps> = ({
               transition: !isFocused && settings.showOutOfFocusWarning
                 ? 'opacity 0.25s ease, filter 0.25s ease'
                 : settings.smoothLineScroll
-                ? 'transform 0.14s ease-out'
+                ? 'transform 125ms cubic-bezier(0.4, 0, 0.2, 1)'
                 : 'none',
             }}
           >
@@ -1147,10 +1321,10 @@ export const TypingTest: React.FC<TypingTestProps> = ({
                   snapCaret || settings.smoothCaret === 'off'
                     ? 'none'
                     : settings.smoothCaret === 'fast'
-                    ? 'transform 55ms ease-out'
+                    ? 'transform 85ms cubic-bezier(0.4, 0, 0.2, 1)'
                     : settings.smoothCaret === 'slow'
-                    ? 'transform 130ms ease-out'
-                    : 'transform 85ms ease-out',
+                    ? 'transform 150ms cubic-bezier(0.4, 0, 0.2, 1)'
+                    : 'transform 100ms cubic-bezier(0.4, 0, 0.2, 1)',
               }}
             />
 
@@ -1172,6 +1346,7 @@ export const TypingTest: React.FC<TypingTestProps> = ({
               }
 
               const extra = typed.length > word.length ? typed.slice(word.length) : '';
+              const jpState = isJapaneseRomaji ? jpStates[wIdx] : undefined;
 
               return (
                 <div
@@ -1182,7 +1357,14 @@ export const TypingTest: React.FC<TypingTestProps> = ({
                   {word.split('').map((ch, lIdx) => {
                     const typedCh = typed[lIdx];
                     let cls = 'letter';
-                    if (typedCh !== undefined) {
+                    if (
+                      isJapaneseRomaji &&
+                      wIdx === wordIndex &&
+                      jpState?.hasError &&
+                      lIdx === jpState.matchedChars
+                    ) {
+                      cls += ' incorrect';
+                    } else if (typedCh !== undefined) {
                       if (settings.blindMode || typedCh === ch) {
                         if (settings.colorfulMode) {
                           cls += ' flip-colors';
@@ -1248,35 +1430,50 @@ export const TypingTest: React.FC<TypingTestProps> = ({
       {showLangModal && (
         <div className="modal-backdrop" onClick={() => setShowLangModal(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
+            <div className="modal-header" style={{ padding: '0 1rem' }}>
+              <Search size={16} style={{ color: 'var(--sub-color)', flexShrink: 0 }} />
               <input
                 type="text"
-                placeholder="Search language..."
+                placeholder="Language..."
                 value={langSearch}
                 onChange={(e) => setLangSearch(e.target.value)}
                 autoFocus
-                style={{ width: '100%', padding: '0.5rem 0.75rem' }}
+                style={{
+                  width: '100%',
+                  padding: '1rem 0.5rem',
+                  background: 'transparent',
+                  border: 'none',
+                  fontSize: '1rem',
+                }}
               />
-              <button onClick={() => setShowLangModal(false)}>
+              <button onClick={() => setShowLangModal(false)} style={{ color: 'var(--sub-color)' }}>
                 <X size={18} />
               </button>
             </div>
-            <div className="modal-body">
+            <div className="modal-body" style={{ padding: '0.25rem 0', gap: 0 }}>
               {LANGUAGES.filter((l) =>
-                l.label.toLowerCase().includes(langSearch.toLowerCase())
-              ).map((lang) => (
-                <button
-                  key={lang.id}
-                  className={`list-option ${settings.language === lang.id ? 'active' : ''}`}
-                  onClick={() => {
-                    onUpdateSettings({ language: lang.id });
-                    setShowLangModal(false);
-                  }}
-                >
-                  <span>{lang.label}</span>
-                  {settings.language === lang.id && <span>active</span>}
-                </button>
-              ))}
+                l.label.toLowerCase().includes(langSearch.toLowerCase().trim())
+              ).map((lang) => {
+                const isActive =
+                  normalizeLanguageId(settings.language) === lang.id;
+                return (
+                  <button
+                    key={lang.id}
+                    className={`list-option ${isActive ? 'active' : ''}`}
+                    style={{ borderRadius: 0, justifyContent: 'flex-start', gap: '0.6rem' }}
+                    onClick={() => {
+                      onUpdateSettings({ language: lang.id });
+                      setShowLangModal(false);
+                      setLangSearch('');
+                    }}
+                  >
+                    <span style={{ width: 14, display: 'inline-flex', justifyContent: 'center' }}>
+                      {isActive && <Check size={12} />}
+                    </span>
+                    <span>{lang.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

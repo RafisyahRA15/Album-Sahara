@@ -1,4 +1,6 @@
 import { QuoteLength } from '../types';
+import officialLanguageIds from './languages_list.json';
+import { JAPANESE_KANJI_ENTRIES } from '../utils/japaneseRomaji';
 
 export const ENGLISH_WORDS: string[] = [
   'the', 'be', 'of', 'and', 'a', 'to', 'in', 'he', 'have', 'it', 'that', 'for', 'they', 'with',
@@ -243,15 +245,163 @@ export const QUOTES: QuoteItem[] = [
   },
 ];
 
-export const LANGUAGES: { id: string; label: string; words: string[] }[] = [
-  { id: 'english', label: 'english', words: ENGLISH_WORDS.slice(0, 200) },
-  { id: 'english 1k', label: 'english 1k', words: ENGLISH_WORDS },
-  { id: 'indonesian', label: 'indonesian', words: INDONESIAN_WORDS },
-  { id: 'programming', label: 'programming', words: PROGRAMMING_WORDS },
-  { id: 'spanish', label: 'spanish', words: SPANISH_WORDS },
-  { id: 'french', label: 'french', words: FRENCH_WORDS },
-  { id: 'german', label: 'german', words: GERMAN_WORDS },
+export const JAPANESE_HIRAGANA_FALLBACK: string[] = [
+  'は', 'わたし', 'あなた', 'これ', 'それ', 'あれ', 'ここ', 'そこ', 'あそこ', 'どこ',
+  'だれ', 'なに', 'いつ', 'どうして', 'なぜ', 'どう', 'いくら', 'いくつ', 'いま', 'きょう',
+  'あした', 'きのう', 'まいにち', 'あさ', 'ひる', 'よる', 'はる', 'なつ', 'あき', 'ふゆ',
+  'てんき', 'あめ', 'ゆき', 'かぜ', 'そら', 'うみ', 'やま', 'かわ', 'き', 'はな',
+  'みず', 'ひ', 'いえ', 'へや', 'まど', 'つくえ', 'いす', 'ほん', 'しんぶん', 'てがみ',
+  'でんわ', 'とけい', 'くるま', 'でんしゃ', 'えき', 'みち', 'まち', 'くに', 'せかい', 'ひと',
+  'ともだち', 'かぞく', 'せんせい', 'がくせい', 'がっこう', 'かいしゃ', 'しごと', 'じかん', 'たべる', 'のむ',
+  'いく', 'くる', 'かえる', 'みる', 'きく', 'はなす', 'よむ', 'かく', 'かう', 'つくる',
+  'つかう', 'あそぶ', 'はたらく', 'やすむ', 'ねる', 'おきる', 'はしる', 'あるく', 'まつ', 'もつ',
+  'しる', 'おもう', 'べんきょう', 'れんしゅう', 'ことば', 'もじ', 'なまえ', 'おかね', 'たかい', 'やすい',
+  'おおきい', 'ちいさい', 'あたらしい', 'ふるい', 'いい', 'わるい', 'あつい', 'さむい', 'たのしい', 'うれしい',
+  'むずかしい', 'やさしい', 'いそがしい', 'おもしろい', 'おいしい', 'はやい', 'おそい', 'ながい', 'みじかい', 'すき',
+  'げんき', 'しずか', 'だいじょうぶ', 'おんがく', 'えいが', 'しゃしん', 'りょうり', 'りょこう', 'こころ', 'ゆめ',
 ];
+
+export const JAPANESE_KATAKANA_FALLBACK: string[] = [
+  'コンピュータ', 'インターネット', 'スマートフォン', 'キーボード', 'マウス', 'スクリーン', 'プログラム', 'システム',
+  'ソフトウェア', 'ハードウェア', 'データベース', 'ネットワーク', 'サーバー', 'クラウド', 'アプリ', 'ゲーム',
+  'アニメ', 'マンガ', 'テレビ', 'ラジオ', 'カメラ', 'ビデオ', 'ミュージック', 'コーヒー',
+  'カフェ', 'レストラン', 'ホテル', 'タクシー', 'バス', 'エアコン', 'テーブル', 'ソファ',
+  'ベッド', 'ドア', 'シャツ', 'パンツ', 'ジャケット', 'シューズ', 'バッグ', 'スポーツ',
+  'サッカー', 'テニス', 'バスケットボール', 'ピアノ', 'ギター', 'ニュース', 'ページ', 'メール',
+  'メッセージ', 'ファイル', 'フォルダ', 'データ', 'テスト', 'チェック', 'スタート', 'ストップ',
+  'オレンジ', 'バナナ', 'リンゴ', 'レモン', 'ケーキ', 'チョコレート', 'アイスクリーム', 'パン',
+];
+
+export const JAPANESE_KANJI_WORDS: string[] = JAPANESE_KANJI_ENTRIES.map((e) => e.word);
+
+export const JAPANESE_ROMAJI_FALLBACK: string[] = [
+  'watashi', 'anata', 'kore', 'sore', 'are', 'nihon', 'nihongo', 'sensei', 'gakusei', 'gakkou',
+  'kaisha', 'shigoto', 'tomodachi', 'kazoku', 'jikan', 'kyou', 'ashita', 'kinou', 'mainichi', 'tenki',
+  'sakura', 'hana', 'yama', 'kawa', 'umi', 'sora', 'kaze', 'ame', 'yuki', 'taberu',
+  'nomu', 'iku', 'kuru', 'kaeru', 'miru', 'kiku', 'hanasu', 'yomu', 'kaku', 'benkyou',
+];
+
+const BUNDLED_WORDLISTS: Record<string, string[]> = {
+  english: ENGLISH_WORDS.slice(0, 200),
+  english_1k: ENGLISH_WORDS,
+  indonesian: INDONESIAN_WORDS,
+  programming: PROGRAMMING_WORDS,
+  spanish: SPANISH_WORDS,
+  french: FRENCH_WORDS,
+  german: GERMAN_WORDS,
+  japanese_hiragana: JAPANESE_HIRAGANA_FALLBACK,
+  japanese_katakana: JAPANESE_KATAKANA_FALLBACK,
+  japanese_kanji: JAPANESE_KANJI_WORDS,
+  japanese_romaji: JAPANESE_ROMAJI_FALLBACK,
+};
+
+const loadedWordlists: Record<string, string[]> = { ...BUNDLED_WORDLISTS };
+const pendingFetches = new Map<string, Promise<string[]>>();
+
+export function normalizeLanguageId(id: string): string {
+  const trimmed = id.trim();
+  if (trimmed === 'english 1k') return 'english_1k';
+  return trimmed.replace(/ /g, '_');
+}
+
+export function formatLanguageLabel(id: string): string {
+  return id.replace(/_/g, ' ');
+}
+
+const ALL_LANGUAGE_IDS: string[] = Array.from(
+  new Set([
+    ...(officialLanguageIds as string[]),
+    'japanese_kanji',
+  ])
+);
+
+export const LANGUAGES: { id: string; label: string }[] = ALL_LANGUAGE_IDS.map((id) => ({
+  id,
+  label: formatLanguageLabel(id),
+}));
+
+export function getLanguageWords(languageId: string): string[] {
+  const norm = normalizeLanguageId(languageId);
+  if (loadedWordlists[norm] && loadedWordlists[norm].length > 0) {
+    return loadedWordlists[norm];
+  }
+  try {
+    const cached = localStorage.getItem(`mt_lang_cache_${norm}`);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        loadedWordlists[norm] = parsed;
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return BUNDLED_WORDLISTS.english;
+}
+
+export async function ensureLanguageLoaded(languageId: string): Promise<string[]> {
+  const norm = normalizeLanguageId(languageId);
+  // Japanese kanji uses our curated dictionary with romaji readings
+  if (norm === 'japanese_kanji') {
+    return JAPANESE_KANJI_WORDS;
+  }
+
+  // Check if we already fetched the full official list (for non-bundled or to upgrade bundled)
+  if (loadedWordlists[norm] && !BUNDLED_WORDLISTS[norm]) {
+    return loadedWordlists[norm];
+  }
+
+  try {
+    const cached = localStorage.getItem(`mt_lang_cache_${norm}`);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        loadedWordlists[norm] = parsed;
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  const existing = pendingFetches.get(norm);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    const urls = [
+      `https://raw.githubusercontent.com/monkeytypegame/monkeytype/master/frontend/static/languages/${encodeURIComponent(norm)}.json`,
+      `https://monkeytype.com/languages/${encodeURIComponent(norm)}.json`,
+    ];
+    for (const url of urls) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (data && Array.isArray(data.words) && data.words.length > 0) {
+          loadedWordlists[norm] = data.words;
+          // Cache in localStorage if under ~300KB to avoid quota issues on 450k lists
+          if (data.words.length <= 15000) {
+            try {
+              localStorage.setItem(`mt_lang_cache_${norm}`, JSON.stringify(data.words));
+            } catch {
+              // ignore quota error
+            }
+          }
+          return data.words as string[];
+        }
+      } catch {
+        // try next url
+      }
+    }
+    return getLanguageWords(norm);
+  })().finally(() => {
+    pendingFetches.delete(norm);
+  });
+
+  pendingFetches.set(norm, promise);
+  return promise;
+}
 
 export function generateWords(
   languageId: string,
@@ -259,8 +409,7 @@ export function generateWords(
   punctuation: boolean,
   numbers: boolean
 ): string[] {
-  const lang = LANGUAGES.find((l) => l.id === languageId) ?? LANGUAGES[0];
-  const pool = lang.words;
+  const pool = getLanguageWords(languageId);
   const result: string[] = [];
   const punctMarks = [',', '.', ';', '!', '?', ':'];
 
