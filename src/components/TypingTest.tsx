@@ -103,7 +103,6 @@ export const TypingTest: React.FC<TypingTestProps> = ({
   const scrollOffsetYRef = useRef(0);
   const [caretPos, setCaretPos] = useState({ left: 0, top: 0, height: 32 });
   const [snapCaret, setSnapCaret] = useState(true);
-  const [testFadeKey, setTestFadeKey] = useState(0);
   const [isTypingIdle, setIsTypingIdle] = useState(true);
   const idleTimerRef = useRef<number | null>(null);
 
@@ -232,7 +231,6 @@ export const TypingTest: React.FC<TypingTestProps> = ({
       setScrollOffsetY(0);
       scrollOffsetYRef.current = 0;
       setSnapCaret(true);
-      setTestFadeKey((k) => k + 1);
       wordRefs.current.length = nextWords.length;
       setIsTypingIdle(true);
       if (idleTimerRef.current) {
@@ -1124,16 +1122,19 @@ export const TypingTest: React.FC<TypingTestProps> = ({
           )}
 
           <div
-            key={testFadeKey}
             ref={wordsInnerRef}
-            className={`words-inner words-fade-in ${
+            className={`words-inner ${
               !isFocused && settings.showOutOfFocusWarning ? 'blurred' : ''
             } ${settings.funbox === 'mirror' ? 'funbox-mirror' : ''} ${
               settings.funbox === 'upside_down' ? 'funbox-upside-down' : ''
             }`}
             style={{
               transform: `translate3d(0, -${scrollOffsetY}px, 0)`,
-              transition: settings.smoothLineScroll ? 'transform 0.14s ease-out' : 'none',
+              transition: !isFocused && settings.showOutOfFocusWarning
+                ? 'opacity 0.25s ease, filter 0.25s ease'
+                : settings.smoothLineScroll
+                ? 'transform 0.14s ease-out'
+                : 'none',
             }}
           >
             {/* Caret */}

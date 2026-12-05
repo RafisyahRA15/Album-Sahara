@@ -236,7 +236,7 @@ export function App() {
           }}
         />
 
-        <main>
+        <main key={route} className="page-fade">
           {route === '/' && lastResult && (
             <ResultScreen
               result={lastResult}
