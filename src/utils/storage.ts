@@ -50,7 +50,7 @@ export const DEFAULT_TEST_CONFIG: TestConfig = {
   customText: 'The quick brown fox jumps over the lazy dog',
 };
 
-const SETTINGS_KEY = 'mt_clone_settings_v1';
+const SETTINGS_KEY = 'mt_clone_settings_v2';
 const CONFIG_KEY = 'mt_clone_config_v1';
 const USER_KEY = 'mt_clone_user_v1';
 
