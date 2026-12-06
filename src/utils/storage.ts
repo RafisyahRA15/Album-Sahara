@@ -16,8 +16,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lazyMode: false,
 
   soundVolume: 0.5,
-  soundOnClick: 'cherrymx',
-  soundOnError: true,
+  soundOnClick: 'off',
+  soundOnError: false,
 
   smoothCaret: 'medium',
   caretStyle: 'default',
