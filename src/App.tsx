@@ -7,7 +7,9 @@ import { POSE_CATEGORIES } from './data/categories';
 import {
   fetchCategorySummaries,
   getCurrentAdmin,
+  isSessionExpired,
   signOutAdmin,
+  touchLastActive,
 } from './lib/storageService';
 import {
   AdminUser,
@@ -23,6 +25,7 @@ const EMPTY_SUMMARIES = Object.fromEntries(
 export function App() {
   const [admin, setAdmin] = useState<AdminUser | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<PoseCategory | null>(
     null
   );
@@ -45,13 +48,78 @@ export function App() {
   useEffect(() => {
     (async () => {
       try {
+        const expiredBeforeLoad = isSessionExpired();
         const current = await getCurrentAdmin();
+        if (!current && expiredBeforeLoad) {
+          setSessionNotice(
+            'Sesi login berakhir karena tidak ada aktivitas selama 5 menit. Silakan login kembali.'
+          );
+        }
         setAdmin(current);
       } finally {
         setCheckingAuth(false);
       }
     })();
   }, []);
+
+  // Auto-logout jika web tidak digunakan selama 5 menit (baik saat terbuka idle maupun setelah ditutup)
+  useEffect(() => {
+    if (!admin) return;
+
+    let lastTouch = Date.now();
+    touchLastActive();
+
+    const handleActivity = () => {
+      const now = Date.now();
+      if (now - lastTouch >= 5000) {
+        lastTouch = now;
+        touchLastActive();
+      }
+    };
+
+    const checkTimeout = async () => {
+      if (isSessionExpired()) {
+        await signOutAdmin();
+        setSelectedCategory(null);
+        setAdmin(null);
+        setSessionNotice(
+          'Sesi login berakhir otomatis karena tidak digunakan selama 5 menit.'
+        );
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void checkTimeout();
+      }
+    };
+
+    const activityEvents: (keyof WindowEventMap)[] = [
+      'mousedown',
+      'mousemove',
+      'keydown',
+      'scroll',
+      'touchstart',
+      'click',
+    ];
+
+    for (const event of activityEvents) {
+      window.addEventListener(event, handleActivity, { passive: true });
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    const intervalId = window.setInterval(() => {
+      void checkTimeout();
+    }, 10_000);
+
+    return () => {
+      for (const event of activityEvents) {
+        window.removeEventListener(event, handleActivity);
+      }
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.clearInterval(intervalId);
+    };
+  }, [admin]);
 
   useEffect(() => {
     if (admin) {
@@ -62,6 +130,7 @@ export function App() {
   const handleLogout = async () => {
     await signOutAdmin();
     setSelectedCategory(null);
+    setSessionNotice(null);
     setAdmin(null);
   };
 
@@ -74,7 +143,15 @@ export function App() {
   }
 
   if (!admin) {
-    return <LoginPage onLoginSuccess={(user) => setAdmin(user)} />;
+    return (
+      <LoginPage
+        sessionNotice={sessionNotice}
+        onLoginSuccess={(user) => {
+          setSessionNotice(null);
+          setAdmin(user);
+        }}
+      />
+    );
   }
 
   if (selectedCategory) {

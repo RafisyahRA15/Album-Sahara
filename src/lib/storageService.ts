@@ -12,6 +12,36 @@ const TABLE_NAME = 'pose_photos';
 const LOCAL_DB_NAME = 'sahara_lenz_pose_db';
 const LOCAL_STORE_NAME = 'pose_photos';
 const LOCAL_AUTH_KEY = 'sahara_lenz_demo_admin';
+const LAST_ACTIVE_KEY = 'sahara_lenz_last_active';
+export const SESSION_IDLE_TIMEOUT_MS = 5 * 60 * 1000; // 5 menit
+
+export function touchLastActive(): void {
+  try {
+    localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now()));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearLastActive(): void {
+  try {
+    localStorage.removeItem(LAST_ACTIVE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function isSessionExpired(): boolean {
+  try {
+    const raw = localStorage.getItem(LAST_ACTIVE_KEY);
+    if (!raw) return false;
+    const lastActive = Number(raw);
+    if (Number.isNaN(lastActive)) return false;
+    return Date.now() - lastActive > SESSION_IDLE_TIMEOUT_MS;
+  } catch {
+    return false;
+  }
+}
 
 // ============================================================================
 // IndexedDB Helper (for Local Preview before Supabase .env is configured)
@@ -61,11 +91,20 @@ async function getAllLocalPhotos(): Promise<PosePhoto[]> {
 // Auth Functions
 // ============================================================================
 export async function getCurrentAdmin(): Promise<AdminUser | null> {
+  if (isSessionExpired()) {
+    await signOutAdmin();
+    return null;
+  }
+
   if (isSupabaseConfigured && supabase) {
     const {
       data: { session },
     } = await supabase.auth.getSession();
-    if (!session?.user) return null;
+    if (!session?.user) {
+      clearLastActive();
+      return null;
+    }
+    touchLastActive();
     return {
       id: session.user.id,
       email: session.user.email ?? 'admin@saharalenz.com',
@@ -75,8 +114,12 @@ export async function getCurrentAdmin(): Promise<AdminUser | null> {
   const raw =
     localStorage.getItem(LOCAL_AUTH_KEY) ??
     sessionStorage.getItem(LOCAL_AUTH_KEY);
-  if (!raw) return null;
+  if (!raw) {
+    clearLastActive();
+    return null;
+  }
   try {
+    touchLastActive();
     return JSON.parse(raw) as AdminUser;
   } catch {
     return null;
@@ -100,6 +143,7 @@ export async function signInAdmin(
           : error?.message ?? 'Gagal login admin.'
       );
     }
+    touchLastActive();
     return {
       id: data.user.id,
       email: data.user.email ?? email,
@@ -120,10 +164,12 @@ export async function signInAdmin(
   } else {
     sessionStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(demoUser));
   }
+  touchLastActive();
   return demoUser;
 }
 
 export async function signOutAdmin(): Promise<void> {
+  clearLastActive();
   if (isSupabaseConfigured && supabase) {
     await supabase.auth.signOut();
     return;

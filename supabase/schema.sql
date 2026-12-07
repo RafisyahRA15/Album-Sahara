@@ -28,7 +28,10 @@ create table if not exists public.pose_photos (
 create index if not exists idx_pose_photos_category_created
   on public.pose_photos (category, created_at desc);
 
--- 2. Aktifkan Row Level Security (khusus admin yang sudah login)
+-- 2. Berikan hak akses tabel ke role authenticated & aktifkan Row Level Security
+grant usage on schema public to authenticated;
+grant select, insert, delete on table public.pose_photos to authenticated;
+
 alter table public.pose_photos enable row level security;
 
 create policy "Authenticated admin can view pose photos"

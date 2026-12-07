@@ -6,6 +6,7 @@ import { AdminUser } from '../types/pose';
 
 interface LoginPageProps {
   onLoginSuccess: (user: AdminUser) => void;
+  sessionNotice?: string | null;
 }
 
 function detectIsMobileDevice(): boolean {
@@ -20,7 +21,10 @@ function detectIsMobileDevice(): boolean {
   return isMobileUA ? isPortraitOrNarrow || window.innerWidth < 1024 : isPortraitOrNarrow;
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
+export const LoginPage: React.FC<LoginPageProps> = ({
+  onLoginSuccess,
+  sessionNotice,
+}) => {
   const [isMobileView, setIsMobileView] = useState<boolean>(() =>
     detectIsMobileDevice()
   );
@@ -115,6 +119,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {sessionNotice && !error && (
+            <div className="rounded-xl bg-amber-500/20 border border-amber-400/40 px-3.5 py-2.5 text-xs text-amber-100 text-center">
+              {sessionNotice}
+            </div>
+          )}
+
           {error && (
             <div className="rounded-xl bg-red-500/20 border border-red-400/40 px-3.5 py-2.5 text-xs text-red-100 text-center">
               {error}
