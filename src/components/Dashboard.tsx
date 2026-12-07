@@ -59,7 +59,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   );
 
   return (
-    <div className="min-h-screen bg-[#09090c] text-[#f4f1ea] film-grain">
+    <div className="min-h-screen bg-[#09090c] text-[#f4f1ea] film-grain animate-page-enter">
       {/* Top Studio Navbar */}
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#09090c]/85 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
@@ -205,7 +205,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <button
                 key={category.id}
                 onClick={() => onSelectCategory(category)}
-                className="group relative text-left rounded-2xl border border-white/10 bg-[#121218] overflow-hidden hover:border-[#e0a458]/60 hover:-translate-y-1 transition-all duration-300 shadow-lg hover:shadow-[0_18px_40px_rgba(224,164,88,0.12)] cursor-pointer flex flex-col"
+                className="group relative text-left rounded-2xl border border-white/10 bg-[#121218] overflow-hidden hover:border-[#e0a458]/60 hover:-translate-y-1 active:scale-[0.97] transition-all duration-300 shadow-lg hover:shadow-[0_18px_40px_rgba(224,164,88,0.12)] cursor-pointer flex flex-col"
               >
                 {/* Album Cover Preview */}
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#191922]">

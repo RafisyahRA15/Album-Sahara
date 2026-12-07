@@ -154,7 +154,7 @@ export const AlbumView: React.FC<AlbumViewProps> = ({
 
   return (
     <div
-      className="min-h-screen bg-[#09090c] text-[#f4f1ea] film-grain pb-16"
+      className="min-h-screen bg-[#09090c] text-[#f4f1ea] film-grain pb-16 animate-page-enter"
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragging(true);
@@ -397,7 +397,7 @@ export const AlbumView: React.FC<AlbumViewProps> = ({
 
       {/* Fullscreen Pose Lightbox */}
       {activePhoto && lightboxIndex !== null && (
-        <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex flex-col">
+        <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex flex-col animate-fade-in">
           {/* Lightbox Top Bar */}
           <div className="flex items-center justify-between px-4 sm:px-6 h-16 border-b border-white/10">
             <div className="min-w-0">

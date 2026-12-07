@@ -64,7 +64,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const bgImage = isMobileView ? '/images/bg-mobile.jpg' : '/images/bg-desktop.jpg';
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden flex items-center justify-center p-4 sm:p-6">
+    <div className="relative min-h-screen w-full overflow-hidden flex items-center justify-center p-4 sm:p-6 animate-page-enter">
       {/* Device-aware full-bleed background (16:9 for PC/Laptop, 9:16 for Mobile) */}
       <div
         className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-all duration-500 scale-[1.01]"
@@ -191,9 +191,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           <button
             type="submit"
             disabled={loading}
-            className="w-full mt-2 rounded-full bg-white text-neutral-950 font-semibold text-sm py-3 shadow-lg hover:bg-neutral-100 active:scale-[0.99] transition disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            className="w-full mt-2 rounded-full bg-white text-neutral-950 font-semibold text-sm py-3 shadow-lg hover:bg-neutral-100 active:scale-[0.97] transition-all duration-200 disabled:opacity-85 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2"
           >
-            {loading ? 'Memeriksa akses...' : 'Login'}
+            {loading ? (
+              <>
+                <Aperture className="w-4 h-4 animate-spin-aperture text-neutral-900" />
+                <span>Memeriksa akses...</span>
+              </>
+            ) : (
+              'Login'
+            )}
           </button>
         </form>
 

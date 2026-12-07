@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
 import { AlbumView } from './components/AlbumView';
 import { Dashboard } from './components/Dashboard';
 import { LoginPage } from './components/LoginPage';
+import { PageTransition } from './components/PageTransition';
 import { POSE_CATEGORIES } from './data/categories';
 import {
   fetchCategorySummaries,
@@ -29,6 +29,15 @@ export function App() {
   const [selectedCategory, setSelectedCategory] = useState<PoseCategory | null>(
     null
   );
+  const [transitionState, setTransitionState] = useState<{
+    visible: boolean;
+    label: string;
+    sublabel: string;
+  }>({
+    visible: false,
+    label: 'Sahara Lenz Studio',
+    sublabel: 'Memuat halaman...',
+  });
   const [summaries, setSummaries] =
     useState<Record<PoseCategoryId, CategorySummary>>(EMPTY_SUMMARIES);
   const [loadingSummaries, setLoadingSummaries] = useState(false);
@@ -127,51 +136,95 @@ export function App() {
     }
   }, [admin, loadSummaries]);
 
+  const runTransition = useCallback(
+    (label: string, sublabel: string, action: () => void, durationMs = 520) => {
+      setTransitionState({ visible: true, label, sublabel });
+      window.setTimeout(() => {
+        action();
+        window.setTimeout(() => {
+          setTransitionState((prev) => ({ ...prev, visible: false }));
+        }, 160);
+      }, durationMs);
+    },
+    []
+  );
+
   const handleLogout = async () => {
+    setTransitionState({
+      visible: true,
+      label: 'Sahara Lenz Vault',
+      sublabel: 'Mengunci sesi admin...',
+    });
     await signOutAdmin();
-    setSelectedCategory(null);
-    setSessionNotice(null);
-    setAdmin(null);
+    window.setTimeout(() => {
+      setSelectedCategory(null);
+      setSessionNotice(null);
+      setAdmin(null);
+      setTransitionState((prev) => ({ ...prev, visible: false }));
+    }, 450);
   };
 
   if (checkingAuth) {
     return (
-      <div className="min-h-screen bg-[#09090c] flex items-center justify-center text-white/60">
-        <Loader2 className="w-7 h-7 animate-spin text-[#e0a458]" />
-      </div>
-    );
-  }
-
-  if (!admin) {
-    return (
-      <LoginPage
-        sessionNotice={sessionNotice}
-        onLoginSuccess={(user) => {
-          setSessionNotice(null);
-          setAdmin(user);
-        }}
-      />
-    );
-  }
-
-  if (selectedCategory) {
-    return (
-      <AlbumView
-        category={selectedCategory}
-        onBack={() => setSelectedCategory(null)}
-        onPhotosChanged={loadSummaries}
+      <PageTransition
+        visible={true}
+        label="Sahara Lenz Studio"
+        sublabel="Menyiapkan ruang gelap..."
       />
     );
   }
 
   return (
-    <Dashboard
-      admin={admin}
-      summaries={summaries}
-      loadingSummaries={loadingSummaries}
-      onSelectCategory={(cat) => setSelectedCategory(cat)}
-      onLogout={handleLogout}
-    />
+    <>
+      <PageTransition
+        visible={transitionState.visible}
+        label={transitionState.label}
+        sublabel={transitionState.sublabel}
+      />
+
+      {!admin ? (
+        <LoginPage
+          sessionNotice={sessionNotice}
+          onLoginSuccess={(user) => {
+            setSessionNotice(null);
+            runTransition(
+              'Sahara Lenz Studio',
+              'Akses diterima • Membuka dashboard...',
+              () => setAdmin(user),
+              680
+            );
+          }}
+        />
+      ) : selectedCategory ? (
+        <AlbumView
+          category={selectedCategory}
+          onBack={() =>
+            runTransition(
+              'Sahara Lenz Studio',
+              'Kembali ke dashboard...',
+              () => setSelectedCategory(null),
+              380
+            )
+          }
+          onPhotosChanged={loadSummaries}
+        />
+      ) : (
+        <Dashboard
+          admin={admin}
+          summaries={summaries}
+          loadingSummaries={loadingSummaries}
+          onSelectCategory={(cat) =>
+            runTransition(
+              cat.title,
+              `Membuka album ${cat.title.toLowerCase()}...`,
+              () => setSelectedCategory(cat),
+              460
+            )
+          }
+          onLogout={handleLogout}
+        />
+      )}
+    </>
   );
 }
 
