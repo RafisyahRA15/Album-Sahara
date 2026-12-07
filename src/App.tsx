@@ -57,14 +57,13 @@ export function App() {
   useEffect(() => {
     (async () => {
       try {
-        const expiredBeforeLoad = isSessionExpired();
-        const current = await getCurrentAdmin();
-        if (!current && expiredBeforeLoad) {
+        const { user, expired } = await getCurrentAdmin();
+        if (expired) {
           setSessionNotice(
             'Sesi login berakhir karena tidak ada aktivitas selama 5 menit. Silakan login kembali.'
           );
         }
-        setAdmin(current);
+        setAdmin(user);
       } finally {
         setCheckingAuth(false);
       }

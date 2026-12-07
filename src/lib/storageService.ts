@@ -34,12 +34,12 @@ export function clearLastActive(): void {
 export function isSessionExpired(): boolean {
   try {
     const raw = localStorage.getItem(LAST_ACTIVE_KEY);
-    if (!raw) return false;
+    if (!raw) return true;
     const lastActive = Number(raw);
-    if (Number.isNaN(lastActive)) return false;
+    if (Number.isNaN(lastActive)) return true;
     return Date.now() - lastActive > SESSION_IDLE_TIMEOUT_MS;
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -90,11 +90,11 @@ async function getAllLocalPhotos(): Promise<PosePhoto[]> {
 // ============================================================================
 // Auth Functions
 // ============================================================================
-export async function getCurrentAdmin(): Promise<AdminUser | null> {
-  if (isSessionExpired()) {
-    await signOutAdmin();
-    return null;
-  }
+export async function getCurrentAdmin(): Promise<{
+  user: AdminUser | null;
+  expired: boolean;
+}> {
+  const expired = isSessionExpired();
 
   if (isSupabaseConfigured && supabase) {
     const {
@@ -102,12 +102,19 @@ export async function getCurrentAdmin(): Promise<AdminUser | null> {
     } = await supabase.auth.getSession();
     if (!session?.user) {
       clearLastActive();
-      return null;
+      return { user: null, expired: false };
+    }
+    if (expired) {
+      await signOutAdmin();
+      return { user: null, expired: true };
     }
     touchLastActive();
     return {
-      id: session.user.id,
-      email: session.user.email ?? 'admin@saharalenz.com',
+      user: {
+        id: session.user.id,
+        email: session.user.email ?? 'admin@saharalenz.com',
+      },
+      expired: false,
     };
   }
 
@@ -116,13 +123,17 @@ export async function getCurrentAdmin(): Promise<AdminUser | null> {
     sessionStorage.getItem(LOCAL_AUTH_KEY);
   if (!raw) {
     clearLastActive();
-    return null;
+    return { user: null, expired: false };
+  }
+  if (expired) {
+    await signOutAdmin();
+    return { user: null, expired: true };
   }
   try {
     touchLastActive();
-    return JSON.parse(raw) as AdminUser;
+    return { user: JSON.parse(raw) as AdminUser, expired: false };
   } catch {
-    return null;
+    return { user: null, expired: false };
   }
 }
 
@@ -171,7 +182,20 @@ export async function signInAdmin(
 export async function signOutAdmin(): Promise<void> {
   clearLastActive();
   if (isSupabaseConfigured && supabase) {
-    await supabase.auth.signOut();
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch {
+      // Fallback: clear any Supabase auth token from localStorage
+    }
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith('sb-') && key.endsWith('-auth-token')) {
+          localStorage.removeItem(key);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
     return;
   }
   localStorage.removeItem(LOCAL_AUTH_KEY);
